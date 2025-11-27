@@ -102,7 +102,6 @@ class FoundationPose:
       self.glctx = dr.RasterizeCudaContext(s)
 
 
-
   def make_rotation_grid(self, min_n_views=40, inplane_step=60):
     cam_in_obs = sample_views_icosphere(n_views=min_n_views)
     logging.info(f'cam_in_obs:{cam_in_obs.shape}')

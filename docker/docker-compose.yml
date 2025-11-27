@@ -1,0 +1,22 @@
+services:
+  foundationpose:
+    # 1. USE THE PULLED IMAGE (No more 'build: .')
+    image: foundationpose 
+    
+    container_name: foundationpose_dev
+    working_dir: /FoundationPose 
+    
+    # 2. MOUNT YOUR LOCAL CODE (Crucial for your "extra codes")
+    volumes:
+      - ./.:/FoundationPose
+      
+    # 3. ENVIRONMENT VARIABLES (Fixes the LD_LIBRARY_PATH issue)
+    environment:
+      - CUDA_HOME=/usr/local/cuda
+      - CUDA_PATH=/usr/local/cuda
+      # Note: LD_LIBRARY_PATH is usually NOT needed with the official NVIDIA base images, 
+      # but we include it for safety, as requested.
+      - LD_LIBRARY_PATH=/usr/local/cuda/lib64:${LD_LIBRARY_PATH}
+      - PATH=/usr/local/cuda/bin:${PATH}
+    
+    command: sleep infinity

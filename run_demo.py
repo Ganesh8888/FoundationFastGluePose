@@ -19,7 +19,7 @@ if __name__=='__main__':
   parser.add_argument('--test_scene_dir', type=str, default=f'{code_dir}/demo_data/mustard0')
   parser.add_argument('--est_refine_iter', type=int, default=5)
   parser.add_argument('--track_refine_iter', type=int, default=2)
-  parser.add_argument('--debug', type=int, default=1)
+  parser.add_argument('--debug', type=int, default=2)
   parser.add_argument('--debug_dir', type=str, default=f'{code_dir}/debug')
   args = parser.parse_args()
 
@@ -42,7 +42,16 @@ if __name__=='__main__':
   logging.info("estimator initialization done")
 
   reader = YcbineoatReader(video_dir=args.test_scene_dir, shorter_side=None, zfar=np.inf)
-
+  
+  # Modification to store the output as a video
+  #fourcc = cv2.VideoWriter_fourcc(*'mp4v') # changed
+  #fourcc = cv2.VideoWriter_fourcc(*'XVID')
+  #video_out_path = os.path.join(debug_dir, 'output.mp4') #changed
+  #video_out_path = f'{debug_dir}/output.avi' 
+# Note the change to .avi, which is the container for MJPG
+  #height, width, _ = reader.get_color(0).shape
+  #video_writer = cv2.VideoWriter(video_out_path, fourcc, 20, (width, height))
+  
   for i in range(len(reader.color_files)):
     logging.info(f'i:{i}')
     color = reader.get_color(i)
@@ -65,15 +74,19 @@ if __name__=='__main__':
     os.makedirs(f'{debug_dir}/ob_in_cam', exist_ok=True)
     np.savetxt(f'{debug_dir}/ob_in_cam/{reader.id_strs[i]}.txt', pose.reshape(4,4))
 
+    # comment this out for docker purpose
+
     if debug>=1:
       center_pose = pose@np.linalg.inv(to_origin)
       vis = draw_posed_3d_box(reader.K, img=color, ob_in_cam=center_pose, bbox=bbox)
       vis = draw_xyz_axis(color, ob_in_cam=center_pose, scale=0.1, K=reader.K, thickness=3, transparency=0, is_input_rgb=True)
-      cv2.imshow('1', vis[...,::-1])
-      cv2.waitKey(1)
+      #video_writer.write(vis[..., ::-1])  # RGB to BGR #saving each frame
+      #cv2.imshow('1', vis[...,::-1])
+      #cv2.waitKey(1)
 
 
     if debug>=2:
       os.makedirs(f'{debug_dir}/track_vis', exist_ok=True)
       imageio.imwrite(f'{debug_dir}/track_vis/{reader.id_strs[i]}.png', vis)
 
+  #video_writer.release()
