@@ -45,12 +45,8 @@ import nvdiffrast.torch as dr
 # -------------------------
 # Logging
 # -------------------------
-logging.basicConfig(
-    format="%(asctime)s - %(levelname)s - %(message)s",
-    level=logging.INFO
-)
-log = logging.getLogger("multi-object-pipeline")
-
+log = logging.getLogger("multi_object_pipeline")
+log.setLevel(logging.INFO)
 # -------------------------
 # Helper utilities
 # -------------------------
@@ -125,6 +121,11 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
             x2, y2 = robust_kpts1[:, 0].max(), robust_kpts1[:, 1].max()
             box_prompt = [max(int(x1 - pad), 0), max(int(y1 - pad), 0),
                           min(int(x2 + pad), W_img - 1), min(int(y2 + pad), H_img - 1)]
+            x1, y1, x2, y2 = map(int, box_prompt)
+            img_draw = image1_np.copy()
+            cv2.rectangle(img_draw, (x1, y1), (x2, y2), (0, 255, 0), 2) 
+            debug_box_path = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}_box.png")
+            cv2.imwrite(debug_box_path, cv2.cvtColor(img_draw, cv2.COLOR_RGB2BGR))
         else:
             log.warning(f"No robust matches for '{object_name}', using full image bbox.")
             box_prompt = [0, 0, W_img - 1, H_img - 1]
@@ -189,10 +190,10 @@ def main():
     code_dir = os.path.dirname(os.path.realpath(__file__))
     parser = argparse.ArgumentParser(description="Multi-object FoundationPose registration (robust)")
     parser.add_argument("--est_refine_iter", type=int, default=5)
-    parser.add_argument("--track_refine_iter", type=int, default=2)
+    parser.add_argument("--track_refine_iter", type=int, default=5)
     parser.add_argument("--debug", type=int, default=1)
     parser.add_argument("--debug_dir", type=str, default=f'{code_dir}/debug')
-    parser.add_argument("--fastsam_weights", type=str, default="FastSAM-x.pt")
+    parser.add_argument("--fastsam_weights", type=str, default="./weights/FastSAM-x.pt")
     parser.add_argument("--imgsz", type=int, default=640)
     args = parser.parse_args()
 
@@ -219,6 +220,7 @@ def main():
             'ref_img': f'{code_dir}/data_glue/blue_klt.png',
             'scene_dir': f'{code_dir}/demo_data/kisten',
             'est_refine': 2,
+            'imgsz': 640,
             'color': (0, 255, 0)
         },
         'big_klt': {
@@ -226,6 +228,7 @@ def main():
             'ref_img': f'{code_dir}/data_glue/big_klt.png',
             'scene_dir': f'{code_dir}/demo_data/kisten',
             'est_refine': 2,
+            'imgsz': 640,
             'color': (255, 0, 0)
         }
     }
@@ -317,6 +320,7 @@ def main():
     meshes = {}
     to_origins = {}
     bboxes = {}
+    multi_model_normals = {}
     for obj_name, cfg in OBJECT_CONFIGS.items():
         try:
             log.info(f"Loading mesh for {obj_name}: {cfg['mesh_path']}")
@@ -327,7 +331,7 @@ def main():
             # convert mm->m if needed
             mesh.vertices = mesh.vertices / 1000.0
             meshes[obj_name] = mesh
-
+            multi_model_normals[obj_name] = mesh.vertex_normals
             to_origin, extents = trimesh.bounds.oriented_bounds(mesh)
             to_origins[obj_name] = to_origin
             bboxes[obj_name] = np.stack([-extents/2, extents/2], axis=0).reshape(2,3)
@@ -371,6 +375,7 @@ def main():
                 K=reader.K, rgb=color0, depth=depth0, ob_mask=ob_mask,
                 iteration=OBJECT_CONFIGS[obj_name].get('est_refine', args.est_refine_iter)
             )
+            
             current_poses[obj_name] = pose
             log.info(f"Pose registered for {obj_name}")
         except Exception:
@@ -383,9 +388,67 @@ def main():
     reg_end = time.time()
     log.info(f"Registration completed in {reg_end - reg_start:.3f}s")
     pipeline_end = time.time()
+    
+    # Copying one estimator for tracking
+    tracker = estimators[next(iter(estimators))]
+    # Multi-object track simultaneously 
+    for i in range(len(reader.color_files)):
+        logging.info(f'i:{i}')
+        color = reader.get_color(i)
+        depth = reader.get_depth(i)
+        if i==0:
+            continue  # already done registration for frame 0
+        else:
+            tracker_poses = tracker.track_multi(
+                rgb=color, depth=depth, K=reader.K,
+                multi_mesh = meshes,
+                multi_pose = current_poses,
+                model_normals = multi_model_normals,
+                iteration=args.track_refine_iter
+            )
+            # ---- Visualization for multi-object tracking ----
+            try:
+                vis_img = color.copy()
+
+                for obj_name, pose in tracker_poses.items():
+                    if pose is None:
+                        continue
+
+                    # Convert pose from canonical origin -> real mesh pose
+                    center_pose = pose @ np.linalg.inv(to_origins[obj_name])
+
+                    # Draw 3D bounding box
+                    vis_img = draw_posed_3d_box(
+                        reader.K,
+                        img=vis_img,
+                        ob_in_cam=center_pose,
+                        bbox=bboxes[obj_name],
+                        line_color=OBJECT_CONFIGS[obj_name]['color']
+                    )
+
+                    # Draw XYZ axis
+                    vis_img = draw_xyz_axis(
+                        vis_img,
+                        ob_in_cam=center_pose,
+                        scale=0.1,
+                        K=reader.K,
+                        thickness=3,
+                        transparency=0,
+                        is_input_rgb=True
+                    )
+
+                # Save visualized frame
+                out_vis_path = os.path.join(debug_dir, "track_vis", f"frame_{i:06d}.png")
+                safe_imwrite_or_show(out_vis_path, vis_img[..., ::-1])
+
+            except Exception as e:
+                log.exception(f"Visualization failed at frame {i}: {e}")
+    
     # ----------------------------------------------------
     # Visualization (Frame 0)
     # ----------------------------------------------------
+    #skippin for now
+    '''
     try:
         vis_img = color0.copy()
         for obj_name, pose in current_poses.items():
@@ -398,6 +461,7 @@ def main():
         safe_imwrite_or_show(out_vis_path, vis_img[..., ::-1], "Multi-Object Registration (Frame 0)")
     except Exception:
         log.exception("Visualization failed; skipping.")
+    '''
 
     # ----------------------------------------------------
     # Final cleanup

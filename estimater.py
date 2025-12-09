@@ -78,10 +78,77 @@ class FoundationPose:
     logging.info("reset done")
 
 
+  def initialize_multiple_objects(self, multi_mesh,multi_pose, model_normals, symmetry_tfs={}):
+    '''
+    multi_mesh: dict of trimesh
+    multi_pose: dict of gt pose(through the est.register)
+    '''
+    max_xyz = {}
+    min_xyz = {}
+    self.max_xyz = {}
+    self.min_xyz = {}
+    self.model_center = {}
+    self.multi_mesh = multi_mesh
+    self.multi_pose = multi_pose
+    self.mesh = {}
+    self.mesh_ori = {}
+    self.diameter = {}
+    self.vox_size = {}
+    mesh = {}
+    self.dist_bin = {}
+    self.angle_bin = {}
+    pcd = {}
+    self.pts = {}
+    self.normals = {}
+    self.mesh_path = {}
+    self.mesh_tensors = {}
+    for obj_name in multi_mesh:
+      max_xyz[obj_name] = multi_mesh[obj_name].vertices.max(axis=0)
+      min_xyz[obj_name] = multi_mesh[obj_name].vertices.min(axis=0)
+      self.model_center[obj_name] = (min_xyz[obj_name]+max_xyz[obj_name])/2
+      if multi_mesh[obj_name] is not None:
+        self.mesh_ori[obj_name] = multi_mesh[obj_name].copy()
+        mesh[obj_name] = multi_mesh[obj_name].copy()
+        mesh[obj_name].vertices = mesh[obj_name].vertices - self.model_center[obj_name].reshape(1,3)
+
+      model_pts = mesh[obj_name].vertices
+      self.diameter[obj_name] = compute_mesh_diameter(model_pts=mesh[obj_name].vertices, n_sample=10000)
+      self.vox_size[obj_name] = max(self.diameter[obj_name]/20.0, 0.003)
+      logging.info(f'self.diameter:{self.diameter[obj_name]}, vox_size:{self.vox_size[obj_name]}')
+      self.dist_bin[obj_name] = self.vox_size[obj_name]/2
+      self.angle_bin[obj_name] = 20  # Deg
+      pcd[obj_name] = toOpen3dCloud(model_pts, normals=model_normals[obj_name])
+      pcd[obj_name] = pcd[obj_name].voxel_down_sample(self.vox_size[obj_name])
+      self.max_xyz[obj_name] = np.asarray(pcd[obj_name].points).max(axis=0)
+      self.min_xyz[obj_name] = np.asarray(pcd[obj_name].points).min(axis=0)
+      self.pts[obj_name] = torch.tensor(np.asarray(pcd[obj_name].points), dtype=torch.float32, device='cuda')
+      self.normals[obj_name] = F.normalize(torch.tensor(np.asarray(pcd[obj_name].normals), dtype=torch.float32, device='cuda'), dim=-1)
+      logging.info(f'self.pts:{self.pts[obj_name].shape}')
+      self.mesh[obj_name] = mesh[obj_name]
+      if self.mesh[obj_name] is not None:
+        self.mesh_path[obj_name] = f'/tmp/{uuid.uuid4()}.obj'
+        self.mesh[obj_name].export(self.mesh_path[obj_name])
+      self.mesh_tensors[obj_name] = make_mesh_tensors(self.mesh[obj_name])
+
+      logging.info("reset done")
+
 
   def get_tf_to_centered_mesh(self):
     tf_to_center = torch.eye(4, dtype=torch.float, device='cuda')
     tf_to_center[:3,3] = -torch.as_tensor(self.model_center, device='cuda', dtype=torch.float)
+    return tf_to_center
+
+  def get_tf_to_centered_mesh_multi(self, obj_name=None):
+    """
+    Returns the 4x4 transformation matrix to center the mesh.
+    If obj_name is provided, returns the transform for that specific object.
+    """
+    tf_to_center = torch.eye(4, dtype=torch.float, device='cuda')
+    if obj_name is not None:
+        tf_to_center[:3, 3] = -torch.as_tensor(self.model_center[obj_name], device='cuda', dtype=torch.float)
+    else:
+        # fallback for single-object usage
+        tf_to_center[:3, 3] = -torch.as_tensor(self.model_center, device='cuda', dtype=torch.float)
     return tf_to_center
 
 
@@ -266,4 +333,54 @@ class FoundationPose:
     self.pose_last = pose
     return (pose@self.get_tf_to_centered_mesh()).data.cpu().numpy().reshape(4,4)
 
+
+  def track_multi(self, rgb, depth, K, iteration, multi_mesh, multi_pose, model_normals, extra={}):
+      # 1. Initialize and Prepare Data Dictionaries
+      self.initialize_multiple_objects(multi_mesh=multi_mesh, multi_pose=multi_pose, model_normals=model_normals, symmetry_tfs={})
+      object_names = list(multi_mesh.keys())
+
+
+      mesh_dict = self.multi_mesh
+      mesh_tensors_dict = self.mesh_tensors
+      mesh_diameter_dict = self.diameter  # Fixed from self.multi_diameter
+
+      # 2. Process Depth and XYZ map for each object
+      depth_tensor = torch.as_tensor(depth, device='cuda', dtype=torch.float)
+      depth_tensor = erode_depth(depth_tensor, radius=2, device='cuda')
+      depth_tensor = bilateral_filter_depth(depth_tensor, radius=2, device='cuda')
+
+      xyz_map = depth2xyzmap_batch(
+          depth_tensor[None],
+          torch.as_tensor(K, dtype=torch.float, device='cuda')[None],
+          zfar=np.inf
+      )[0]
+
+
+      # 3. Call predict_multi
+      pose_dict, vis = self.refiner.predict_multi(
+          rgb=rgb,
+          depth=depth_tensor,
+          K=K,
+          ob_in_cams_dict=multi_pose,
+          xyz_map=xyz_map,
+          mesh_dict=mesh_dict,
+          mesh_tensors_dict=mesh_tensors_dict,
+          mesh_diameter_dict=mesh_diameter_dict,
+          normal_map_dict=None,
+          glctx=self.glctx,
+          iteration=iteration,
+          get_vis=self.debug>=2
+      )
+
+      logging.info("pose done")
+      if self.debug >= 2:
+          extra['vis'] = vis
+
+      self.pose_last = pose_dict
+
+      # 4. Return refined poses (dict of numpy arrays)
+      return {
+          name: pose_dict[name] @ self.get_tf_to_centered_mesh_multi(name).cpu().numpy()
+          for name in object_names
+      }
 
