@@ -105,7 +105,7 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
         if len(m_kpts1) > 4:
             src_pts = m_kpts0.cpu().numpy()
             dst_pts = m_kpts1.cpu().numpy()
-            H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+            H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 2.0)
             if mask is not None:
                 inlier_mask = mask.ravel() == 1
                 robust_kpts1 = dst_pts[inlier_mask]
@@ -219,7 +219,7 @@ def main():
             'mesh_path': f'{code_dir}/demo_data/kisten/mesh/blue_klt.ply',
             'ref_img': f'{code_dir}/data_glue/blue_klt.png',
             'scene_dir': f'{code_dir}/demo_data/kisten',
-            'est_refine': 2,
+            'est_refine': 5,
             'imgsz': 640,
             'color': (0, 255, 0)
         },
@@ -227,7 +227,7 @@ def main():
             'mesh_path': f'{code_dir}/demo_data/kisten/mesh/big_klt.ply',
             'ref_img': f'{code_dir}/data_glue/big_klt.png',
             'scene_dir': f'{code_dir}/demo_data/kisten',
-            'est_refine': 2,
+            'est_refine': 5,
             'imgsz': 640,
             'color': (255, 0, 0)
         }
@@ -238,7 +238,7 @@ def main():
     # ----------------------------------------------------
     log.info("Initializing shared models (SuperPoint, LightGlue, FastSAM). This may take a while...")
     try:
-        shared_extractor = SuperPoint(max_num_keypoints=1024).eval().to(device)
+        shared_extractor = SuperPoint(max_num_keypoints=2048).eval().to(device)
         shared_matcher = LightGlue(features="superpoint", depth_confidence=0.9, width_confidence=0.95).eval().to(device)
     except Exception:
         log.exception("Failed to initialize LightGlue/SuperPoint.")

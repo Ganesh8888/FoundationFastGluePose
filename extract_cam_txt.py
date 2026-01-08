@@ -2,7 +2,7 @@ import json
 import numpy as np
 
 # Modify these paths
-scene_camera_path = '/home/thesis_tracking/Desktop/hopev2/train/000001/scene_camera.json'
+scene_camera_path = '/home/thesis_tracking/Desktop/hopev2/train/000011/scene_camera.json'
 frame_id = '0'  # or any other string key for the frame
 
 # Load scene_camera.json
