@@ -1,0 +1,131 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# =========================
+# Virtual environments
+# =========================
+env/
+venv/
+ENV/
+.venv/
+
+# =========================
+# IDE / Editor
+# =========================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+*.sublime-*
+
+# =========================
+# Jupyter Notebook
+# =========================
+.ipynb_checkpoints/
+*.ipynb
+
+# =========================
+# Large data files (download separately)
+# =========================
+demo_data/
+weights/
+data_glue/
+
+# =========================
+# Output directories
+# =========================
+debug/
+logs/
+track_vis_results/
+bop_format_output/
+benchmarks/*.csv
+
+# =========================
+# Archived/old files
+# =========================
+archive/
+
+# =========================
+# Dependencies (install via pip)
+# =========================
+pytorch3d/
+nvdiffrast/
+
+# =========================
+# Build artifacts
+# =========================
+*.o
+*.a
+*.dylib
+*.dll
+*.exe
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+mycpp/build/
+
+# =========================
+# Model files
+# =========================
+*.pt
+*.pth
+*.onnx
+*.engine
+*.trt
+
+# =========================
+# Media files (large)
+# =========================
+*.mp4
+*.avi
+*.mov
+*.zip
+*.tar.gz
+*.tar
+*.rar
+
+# =========================
+# OS generated
+# =========================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# =========================
+# Misc
+# =========================
+*.log
+*.tmp
+*.temp
+.env
+.env.local
