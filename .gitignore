@@ -66,9 +66,15 @@ bop_format_output/
 benchmarks/*.csv
 
 # =========================
-# Archived/old files
+# Experimental/archived scripts
 # =========================
+experimental/
 archive/
+
+# =========================
+# Sample data
+# =========================
+dopose/
 
 # =========================
 # Dependencies (install via pip)
