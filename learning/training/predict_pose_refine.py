@@ -308,15 +308,11 @@ class PoseRefinePredictor:
 
     # --- TensorRT engine (optional, drop-in replacement for self.model) ---
     self._trt_model = None
-    trt_dir = os.path.normpath(os.path.join(code_dir, '..', '..', 'weights', 'tensorrt'))
-    # Try new NVIDIA ONNX-based engine first, fall back to old name
-    for engine_name in ('refine_trt_engine.plan', 'refiner.engine'):
-        trt_engine_path = os.path.join(trt_dir, engine_name)
-        if os.path.isfile(trt_engine_path):
-            break
+    trt_engine_path = os.path.join(code_dir, '..', '..', 'weights', 'tensorrt', 'refiner.engine')
+    trt_engine_path = os.path.normpath(trt_engine_path)
     if _HAS_TRT and os.path.isfile(trt_engine_path):
         try:
-            self._trt_model = TRTModel(trt_engine_path, model_type='refine')
+            self._trt_model = TRTModel(trt_engine_path)
             logging.info(f"TensorRT refiner loaded from {trt_engine_path}")
         except Exception as e:
             logging.warning(f"TRT engine load failed, falling back to PyTorch: {e}")
