@@ -20,8 +20,8 @@ This project implements a robust multi-object 6D pose estimation pipeline that l
 
 - **Multi-object support**: Simultaneously track multiple objects in a scene
 - **Modular architecture**: Easy to swap components (segmentation, matching, pose estimation)
-- **Real-time capable**: Optimized for live camera streams (tested on RTX 4090)
-- **Configurable pipeline**: YAML-based configuration for easy experimentation
+- **Memory-efficient**: Incorporates measures to run on memory constraint enviroments(Tested on Titan XP 12GB VRAM)
+- **Realsense D435i Integration**: Can be implemented for real-world scenarios(has support for realsense D435i)
 - **Robust matching**: RANSAC-based outlier filtering for reliable object detection
 
 ## Pipeline Architecture
@@ -68,42 +68,17 @@ This project implements a robust multi-object 6D pose estimation pipeline that l
 
 ## Installation
 
-### Prerequisites
+## 🛠 Installation
 
-- Python 3.8+
-- CUDA 11.8+ (for GPU acceleration)
-- RealSense SDK (for real-time camera support)
+### 1. Base Requirements
+This project is built upon **NVIDIA FoundationPose**. Please follow the official [FoundationPose Installation Guide](https://github.com/NVLabs/FoundationPose) to set up the required environment, including:
+* CUDA 11.8
+* PyTorch
+* Associated Docker or Conda environment requirements.
 
-### Option 1: Conda Environment (Recommended)
+### 2. Pipeline Setup
+Once the base repository is functional, clone this repository and install the additional dependencies for the multi-object pipeline:
 
-```bash
-# Clone the repository
-git clone https://github.com/Ganesh8888/foundationpose-multi-object-pipeline.git
-cd foundationpose-multi-object-pipeline
-
-# Create conda environment
-conda env create -f environment.yml
-conda activate fp-pipeline
-
-# Install additional dependencies
-pip install -r requirements.txt
-```
-
-### Option 2: Pip Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/Ganesh8888/foundationpose-multi-object-pipeline.git
-cd foundationpose-multi-object-pipeline
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# or: venv\Scripts\activate  # Windows
-
-# Install dependencies
-pip install -r requirements.txt
-```
 
 ### Download Pretrained Models
 
