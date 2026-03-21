@@ -28,7 +28,7 @@ import numpy as np
 from PIL import Image
 
 # LightGlue / SuperPoint
-from lightglue import LightGlue, SuperPoint, match_pair
+from lightglue import LightGlue, SuperPoint, match_pair, DISK, SIFT, ALIKED, DoGHardNet
 from lightglue.utils import load_image
 
 # FastSAM (Ultralytics wrapper)
@@ -78,6 +78,21 @@ def resize_mask_to_depth(ob_mask, depth):
         )
     return ob_mask.astype(bool)
 
+def show_keypoints(image, feats, title="SuperPoint Keypoints", debug_box_path=None):
+    img = (image.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+    img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+
+    kpts = feats["keypoints"].cpu().numpy()
+
+    for x, y in kpts[:2096]:          # draw only first 2096
+        cv2.circle(img, (int(x), int(y)), 2, (0, 255, 0), -1)
+    if debug_box_path is not None:
+        box_img = img.copy()
+        cv2.imwrite(debug_box_path.replace(".png", "_keypoints.png"), box_img)
+    cv2.imshow(title, img)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+
 # -------------------------
 # Segmentation helper (uses shared models)
 # -------------------------
@@ -100,6 +115,11 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
         feats0, feats1, matches01 = match_pair(extractor, matcher, image0.to(device), image1.to(device), device=device)
         kpts0, kpts1, matches = feats0["keypoints"], feats1["keypoints"], matches01["matches"]
         m_kpts0, m_kpts1 = kpts0[matches[..., 0]], kpts1[matches[..., 1]]
+
+        debug_box_path = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}_box.png")
+
+        show_keypoints(image0, feats0, title="Reference Image Keypoints",  debug_box_path=debug_box_path)
+        show_keypoints(image1, feats1, title="Scene Image Keypoints", debug_box_path=debug_box_path)
 
         # RANSAC for robustness
         if len(m_kpts1) > 4:
@@ -238,8 +258,10 @@ def main():
     # ----------------------------------------------------
     log.info("Initializing shared models (SuperPoint, LightGlue, FastSAM). This may take a while...")
     try:
-        shared_extractor = SuperPoint(max_num_keypoints=2048).eval().to(device)
-        shared_matcher = LightGlue(features="superpoint", depth_confidence=0.9, width_confidence=0.95).eval().to(device)
+        #shared_extractor = SuperPoint(max_num_keypoints=2048).eval().to(device)
+        #shared_matcher = LightGlue(features="superpoint", depth_confidence=0.9, width_confidence=0.95).eval().to(device)
+        shared_extractor = DISK(max_num_keypoints=2048).eval().to(device)
+        shared_matcher = LightGlue(features="disk", depth_confidence=0.9, width_confidence=0.95).eval().to(device)
     except Exception:
         log.exception("Failed to initialize LightGlue/SuperPoint.")
         sys.exit(1)
@@ -303,7 +325,7 @@ def main():
 
     # Load scene (frame 0)
     try:
-        reader = YcbineoatReader(video_dir=sample_scene_dir, shorter_side=360, zfar=np.inf)
+        reader = YcbineoatReader(video_dir=sample_scene_dir, shorter_side=480, zfar=2.0)#zfar=np.inf, 
         color0 = reader.get_color(0)
         depth0 = reader.get_depth(0)
     except Exception:

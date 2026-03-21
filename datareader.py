@@ -9,6 +9,11 @@
 
 from Utils import *
 import json,os,sys
+import numpy as np
+import cv2
+import threading
+import pyrealsense2 as rs
+
 
 
 BOP_LIST = ['lmo','tless','ycbv','hb','tudl','icbin','itodd']
@@ -53,29 +58,298 @@ def get_bop_video_dirs(dataset):
   return video_dirs
 
 
+class RealSenseStreamReader:
+    """
+    Drop-in-ish replacement for YcbineoatReader that streams from RealSense D435.
+
+    Notes:
+    - get_color(i) / get_depth(i) ignore i and return the most recent frame.
+    - K is the intrinsics of the *aligned depth frame* (aligned to color stream).
+    """
+
+    def __init__(
+        self,
+        width=640,
+        height=480,
+        fps=30,
+        downscale=1.0,
+        shorter_side=None,
+        zfar=np.inf,
+        align_to="color",          # "color" recommended
+        enable_filters=True,
+        emitter_enabled=None,      # None=leave default, True/False to force
+    ):
+        self.downscale = float(downscale)
+        self.zfar = zfar
+        self.enable_filters = enable_filters
+
+        # --- RealSense pipeline ---
+        self.pipeline = rs.pipeline()
+        self.config = rs.config()
+        self.config.enable_stream(rs.stream.color, width, height, rs.format.bgr8, fps)
+        self.config.enable_stream(rs.stream.depth, width, height, rs.format.z16, fps)
+
+        self._force_reset()
+        self.profile = self.pipeline.start(self.config)
+
+        # optional: control emitter
+        if emitter_enabled is not None:
+            try:
+                depth_sensor = self.profile.get_device().first_depth_sensor()
+                depth_sensor.set_option(rs.option.emitter_enabled, 1.0 if emitter_enabled else 0.0)
+            except Exception:
+                # Not fatal if option not supported/available
+                pass
+
+        self.depth_sensor = self.profile.get_device().first_depth_sensor()
+        self.depth_scale = self.depth_sensor.get_depth_scale()  # z16 -> meters scale
+
+        # Align depth to color by default
+        if align_to == "color":
+            self.align = rs.align(rs.stream.color)
+        elif align_to == "depth":
+            self.align = rs.align(rs.stream.depth)
+        else:
+            raise ValueError("align_to must be 'color' or 'depth'")
+
+        # Filters to reduce wobble (recommended)
+        if self.enable_filters:
+            self.spatial = rs.spatial_filter()
+            self.temporal = rs.temporal_filter()
+            self.hole_filling = rs.hole_filling_filter()
+        else:
+            self.spatial = self.temporal = self.hole_filling = None
+
+        # Frame cache
+        self._last_color = None
+        self._last_depth_m = None
+        self._last_K = None
+
+        # Determine original size from first frame
+        color, depth_m, K = self._grab_frames(block=True)
+        if color is None:
+            raise RuntimeError("Failed to read initial frames from RealSense")
+
+        H0, W0 = color.shape[:2]
+
+        # compute downscale from shorter_side if given
+        if shorter_side is not None:
+            self.downscale = float(shorter_side) / float(min(H0, W0))
+
+        self.H = int(round(H0 * self.downscale))
+        self.W = int(round(W0 * self.downscale))
+
+        # Initialize K (3x3) from RealSense intrinsics
+        self.K = K.copy()
+        self.K[:2] *= self.downscale  # scale intrinsics if we resize
+
+        # store current frames in resized form
+        self._last_color = self._resize_color(color)
+        self._last_depth_m = self._resize_depth(depth_m)
+        self._last_K = self.K.copy()
+
+        # --- Background grab thread ---
+        self._lock = threading.Lock()
+        self._frame_id = 0           # incremented by the grab thread
+        self._consumed_id = 0        # last id the main thread read
+        self._running = True
+        self._grab_thread = threading.Thread(target=self._grab_loop, daemon=True)
+        self._grab_thread.start()
+
+    def stop(self):
+        self._running = False
+        try:
+            self._grab_thread.join(timeout=2.0)
+        except Exception:
+            pass
+        try:
+            self.pipeline.stop()
+        except Exception:
+            pass
+
+    # --------- Public API (mirrors YcbineoatReader) ---------
+
+    def get_video_name(self):
+        return "realsense_live"
+
+    def __len__(self):
+        # live stream doesn't have a fixed length
+        return 10**12
+
+    def get_gt_pose(self, i):
+        return None  # live stream: no GT
+
+    def get_color(self, i=None):
+        with self._lock:
+            return self._last_color.copy() if self._last_color is not None else None
+
+    def get_depth(self, i=None):
+        with self._lock:
+            return self._last_depth_m.copy() if self._last_depth_m is not None else None
+
+    def get_mask(self, i=None):
+        """
+        Placeholder. In your thesis pipeline you generated masks live (FastSAM).
+        Keep this returning None or raise unless you plug in your segmenter.
+        """
+        return None
+
+    def get_invalid_depth_percent(self):
+        """
+        Returns percentage of invalid (zero) depth pixels
+        for the most recent frame.
+        """
+        if self._last_depth_m is None:
+            return None
+        invalid = np.mean(self._last_depth_m == 0.0)
+        return invalid * 100.0
+
+    def get_xyz_map(self, i=None):
+        with self._lock:
+            depth = self._last_depth_m.copy() if self._last_depth_m is not None else None
+            K = self._last_K.copy() if self._last_K is not None else None
+        if depth is None or K is None:
+            return None
+        return depth2xyzmap(depth, K)
+
+    def get_occ_mask(self, i=None):
+        # live stream: no hand masks
+        return np.zeros((self.H, self.W), dtype=np.uint8)
+
+    # --------- Internals ---------
+
+    def get_color_depth(self):
+        """Return (color, depth) from the latest frame grabbed by the background thread.
+        Thread-safe. Never blocks on camera I/O."""
+        with self._lock:
+            c = self._last_color.copy() if self._last_color is not None else None
+            d = self._last_depth_m.copy() if self._last_depth_m is not None else None
+            self._consumed_id = self._frame_id
+        return c, d
+
+    def is_new_frame(self):
+        """Return True if the background thread has a newer frame than the last consumed one."""
+        with self._lock:
+            return self._frame_id > self._consumed_id
+
+    # ---------- Background grab loop ----------
+
+    def _grab_loop(self):
+        """Runs in a daemon thread. Blocks on wait_for_frames() at camera fps,
+        then updates the shared cache under the lock."""
+        while self._running:
+            color, depth_m, K = self._grab_frames(block=True)
+            if color is None:
+                continue
+            c = self._resize_color(color)
+            d = self._resize_depth(depth_m)
+            K_scaled = K.copy()
+            K_scaled[:2] *= self.downscale
+            with self._lock:
+                self._last_color = c
+                self._last_depth_m = d
+                self.K = K_scaled.copy()
+                self._last_K = K_scaled.copy()
+                self._frame_id += 1
+        
+
+    def _grab_frames(self, block=True):
+        """
+        Returns:
+          color_bgr: uint8 (H,W,3)
+          depth_m: float32 (H,W) meters, aligned to color
+          K: float32 (3,3) intrinsics for aligned depth frame
+        """
+        try:
+            frames = self.pipeline.wait_for_frames() if block else self.pipeline.poll_for_frames()
+            if not frames:
+                return None, None, None
+
+            aligned = self.align.process(frames)
+
+            depth_frame = aligned.get_depth_frame()
+            color_frame = aligned.get_color_frame()
+            if not depth_frame or not color_frame:
+                return None, None, None
+
+            # Apply filters on depth frame (reduces wobble)
+            if self.enable_filters:
+                depth_frame = self.spatial.process(depth_frame)
+                depth_frame = self.temporal.process(depth_frame)
+                depth_frame = self.hole_filling.process(depth_frame)
+
+            color = np.asanyarray(color_frame.get_data())  # BGR uint8
+            depth_z16 = np.asanyarray(depth_frame.get_data())  # uint16
+            depth_m = depth_z16.astype(np.float32) * float(self.depth_scale)
+
+            # zfar clipping (and invalid)
+            depth_m[(depth_m < 0.001) | (depth_m >= self.zfar)] = 0.0
+
+            # Intrinsics of the aligned depth frame
+            intr = depth_frame.profile.as_video_stream_profile().intrinsics 
+            K = np.array(
+                [[intr.fx, 0.0, intr.ppx],
+                 [0.0, intr.fy, intr.ppy],
+                 [0.0, 0.0, 1.0]],
+                dtype=np.float64
+            )
+
+            return color, depth_m, K
+
+        except Exception:
+            return None, None, None
+
+    def _resize_color(self, color_bgr):
+        if self.downscale == 1.0:
+            return color_bgr
+        return cv2.resize(color_bgr, (self.W, self.H), interpolation=cv2.INTER_NEAREST)
+
+    def _resize_depth(self, depth_m):
+        if self.downscale == 1.0:
+            return depth_m
+        return cv2.resize(depth_m, (self.W, self.H), interpolation=cv2.INTER_NEAREST)
+
+    def _force_reset(self):
+        ctx = rs.context()
+        devices = ctx.query_devices()
+        if len(devices):
+            devices[0].hardware_reset()
+            time.sleep(2.5)
 
 class YcbineoatReader:
-  def __init__(self,video_dir, downscale=1, shorter_side=None, zfar=np.inf):
+  def __init__(self, video_dir, downscale=1, shorter_side=None, zfar=np.inf):
     self.video_dir = video_dir
     self.downscale = downscale
     self.zfar = zfar
-    self.color_files = sorted(glob.glob(f"{self.video_dir}/rgb/*.png"))
+
+    self.color_files = sorted(
+        glob.glob(f"{self.video_dir}/rgb/*.png") +
+        glob.glob(f"{self.video_dir}/rgb/*.jpg") +
+        glob.glob(f"{self.video_dir}/rgb/*.jpeg")
+    )
+
+    if len(self.color_files) == 0:
+        raise RuntimeError(f"No color images found in {self.video_dir}/rgb")
+
     self.K = np.loadtxt(f'{video_dir}/cam_K.txt').reshape(3,3)
-    self.id_strs = []
-    for color_file in self.color_files:
-      id_str = os.path.basename(color_file).replace('.png','')
-      self.id_strs.append(id_str)
-    self.H,self.W = cv2.imread(self.color_files[0]).shape[:2]
+
+    self.id_strs = [
+        os.path.splitext(os.path.basename(f))[0]
+        for f in self.color_files
+    ]
+
+    self.H, self.W = cv2.imread(self.color_files[0]).shape[:2]
 
     if shorter_side is not None:
-      self.downscale = shorter_side/min(self.H, self.W)
+      self.downscale = shorter_side / min(self.H, self.W)
 
-    self.H = int(self.H*self.downscale)
-    self.W = int(self.W*self.downscale)
+    self.H = int(self.H * self.downscale)
+    self.W = int(self.W * self.downscale)
     self.K[:2] *= self.downscale
 
-    self.gt_pose_files = sorted(glob.glob(f'{self.video_dir}/annotated_poses/*'))
-
+    self.gt_pose_files = sorted(
+        glob.glob(f'{self.video_dir}/annotated_poses/*')
+    )
     self.videoname_to_object = {
       'bleach0': "021_bleach_cleanser",
       'bleach_hard_00_03_chaitanya': "021_bleach_cleanser",
@@ -118,12 +392,40 @@ class YcbineoatReader:
           break
     mask = cv2.resize(mask, (self.W,self.H), interpolation=cv2.INTER_NEAREST).astype(bool).astype(np.uint8)
     return mask
-
+  '''
   def get_depth(self,i):
     depth = cv2.imread(self.color_files[i].replace('rgb','depth'),-1)/1e3
     depth = cv2.resize(depth, (self.W,self.H), interpolation=cv2.INTER_NEAREST)
     depth[(depth<0.001) | (depth>=self.zfar)] = 0
     return depth
+  '''
+
+  def get_depth(self, i):
+    rgb_path = self.color_files[i]
+    base = os.path.splitext(os.path.basename(rgb_path))[0]
+
+    depth_path = os.path.join(
+        self.video_dir,
+        "depth",
+        f"{base}.png"
+    )
+
+    depth = cv2.imread(depth_path, cv2.IMREAD_UNCHANGED)
+
+    if depth is None:
+        raise RuntimeError(f"Failed to load depth image: {depth_path}")
+
+
+    depth = depth.astype(np.float32) / 1e3  # mm → meters
+
+    depth = cv2.resize(
+        depth, (self.W, self.H), interpolation=cv2.INTER_NEAREST
+    )
+
+    depth[(depth < 0.001) | (depth >= self.zfar)] = 0
+    
+    return depth
+
 
 
   def get_xyz_map(self,i):

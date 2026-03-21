@@ -608,6 +608,7 @@ def compute_crop_window_tf_batch(pts=None, H=None, W=None, poses=None, K=None, c
                         0,-radius,0]).reshape(-1,3)
     pts = poses[:,:3,3].reshape(-1,1,3)+offsets.reshape(1,-1,3)
     K = torch.as_tensor(K)
+    #print(f'pts:{pts.dtype}, K:{K.dtype}')
     projected = (K@pts.reshape(-1,3).T).T
     uvs = projected[:,:2]/projected[:,2:3]
     uvs = uvs.reshape(B, -1, 2)
@@ -690,24 +691,32 @@ def draw_xyz_axis(color, ob_in_cam, scale=0.1, K=np.eye(3), thickness=3, transpa
   zz = tuple(project_3d_to_2d(zz, K, ob_in_cam))
   line_type = cv2.LINE_AA
   arrow_len = 0
-  tmp = color.copy()
-  tmp1 = tmp.copy()
-  tmp1 = cv2.arrowedLine(tmp1, origin, xx, color=(0,0,255), thickness=thickness,line_type=line_type, tipLength=arrow_len)
-  mask = np.linalg.norm(tmp1-tmp, axis=-1)>0
-  tmp[mask] = tmp[mask]*transparency + tmp1[mask]*(1-transparency)
-  tmp1 = tmp.copy()
-  tmp1 = cv2.arrowedLine(tmp1, origin, yy, color=(0,255,0), thickness=thickness,line_type=line_type, tipLength=arrow_len)
-  mask = np.linalg.norm(tmp1-tmp, axis=-1)>0
-  tmp[mask] = tmp[mask]*transparency + tmp1[mask]*(1-transparency)
-  tmp1 = tmp.copy()
-  tmp1 = cv2.arrowedLine(tmp1, origin, zz, color=(255,0,0), thickness=thickness,line_type=line_type, tipLength=arrow_len)
-  mask = np.linalg.norm(tmp1-tmp, axis=-1)>0
-  tmp[mask] = tmp[mask]*transparency + tmp1[mask]*(1-transparency)
-  tmp = tmp.astype(np.uint8)
-  if is_input_rgb:
-    tmp = cv2.cvtColor(tmp,cv2.COLOR_BGR2RGB)
 
-  return tmp
+  if transparency == 0:
+    # Fast path: draw directly, no copies or masks needed
+    cv2.arrowedLine(color, origin, xx, color=(0,0,255), thickness=thickness, line_type=line_type, tipLength=arrow_len)
+    cv2.arrowedLine(color, origin, yy, color=(0,255,0), thickness=thickness, line_type=line_type, tipLength=arrow_len)
+    cv2.arrowedLine(color, origin, zz, color=(255,0,0), thickness=thickness, line_type=line_type, tipLength=arrow_len)
+  else:
+    tmp = color.copy()
+    tmp1 = tmp.copy()
+    tmp1 = cv2.arrowedLine(tmp1, origin, xx, color=(0,0,255), thickness=thickness,line_type=line_type, tipLength=arrow_len)
+    mask = np.linalg.norm(tmp1-tmp, axis=-1)>0
+    tmp[mask] = tmp[mask]*transparency + tmp1[mask]*(1-transparency)
+    tmp1 = tmp.copy()
+    tmp1 = cv2.arrowedLine(tmp1, origin, yy, color=(0,255,0), thickness=thickness,line_type=line_type, tipLength=arrow_len)
+    mask = np.linalg.norm(tmp1-tmp, axis=-1)>0
+    tmp[mask] = tmp[mask]*transparency + tmp1[mask]*(1-transparency)
+    tmp1 = tmp.copy()
+    tmp1 = cv2.arrowedLine(tmp1, origin, zz, color=(255,0,0), thickness=thickness,line_type=line_type, tipLength=arrow_len)
+    mask = np.linalg.norm(tmp1-tmp, axis=-1)>0
+    tmp[mask] = tmp[mask]*transparency + tmp1[mask]*(1-transparency)
+    color = tmp.astype(np.uint8)
+
+  if is_input_rgb:
+    color = cv2.cvtColor(color,cv2.COLOR_BGR2RGB)
+
+  return color
 
 
 def draw_posed_3d_box(K, img, ob_in_cam, bbox, line_color=(0,255,0), linewidth=2):

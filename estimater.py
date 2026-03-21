@@ -336,25 +336,44 @@ class FoundationPose:
 
   def track_multi(self, rgb, depth, K, iteration, multi_mesh, multi_pose, model_normals, extra={}):
       # 1. Initialize and Prepare Data Dictionaries
-      self.initialize_multiple_objects(multi_mesh=multi_mesh, multi_pose=multi_pose, model_normals=model_normals, symmetry_tfs={})
+      # Only re-initialize if the set of objects changed (avoid expensive per-frame recomputation)
+      current_names = set(multi_mesh.keys())
+      if not hasattr(self, '_initialized_names') or self._initialized_names != current_names:
+          self.initialize_multiple_objects(multi_mesh=multi_mesh, multi_pose=multi_pose, model_normals=model_normals, symmetry_tfs={})
+          self._initialized_names = current_names
+          # Cache tf_to_center transforms (they never change for the same objects)
+          self._tf_to_center_np = {}
+          for name in current_names:
+              self._tf_to_center_np[name] = self.get_tf_to_centered_mesh_multi(name).cpu().numpy()
+          # Cache K as a GPU tensor
+          self._K_tensor = None
+      else:
+          # Just update the poses (cheap)
+          self.multi_pose = multi_pose
       object_names = list(multi_mesh.keys())
-
 
       mesh_dict = self.multi_mesh
       mesh_tensors_dict = self.mesh_tensors
-      mesh_diameter_dict = self.diameter  # Fixed from self.multi_diameter
+      mesh_diameter_dict = self.diameter
 
-      # 2. Process Depth and XYZ map for each object
-      depth_tensor = torch.as_tensor(depth, device='cuda', dtype=torch.float)
+      # 2. Process Depth and XYZ map — avoid redundant conversions
+      if isinstance(depth, np.ndarray):
+          depth_tensor = torch.as_tensor(depth, device='cuda', dtype=torch.float)
+      else:
+          depth_tensor = depth
       depth_tensor = erode_depth(depth_tensor, radius=2, device='cuda')
       depth_tensor = bilateral_filter_depth(depth_tensor, radius=2, device='cuda')
 
+      # Cache K tensor (intrinsics rarely change)
+      if self._K_tensor is None or not np.array_equal(K, self._K_cached_np):
+          self._K_cached_np = K.copy() if isinstance(K, np.ndarray) else K
+          self._K_tensor = torch.as_tensor(K, dtype=torch.float, device='cuda')
+
       xyz_map = depth2xyzmap_batch(
           depth_tensor[None],
-          torch.as_tensor(K, dtype=torch.float, device='cuda')[None],
+          self._K_tensor[None],
           zfar=np.inf
       )[0]
-
 
       # 3. Call predict_multi
       pose_dict, vis = self.refiner.predict_multi(
@@ -372,15 +391,14 @@ class FoundationPose:
           get_vis=self.debug>=2
       )
 
-      logging.info("pose done")
       if self.debug >= 2:
           extra['vis'] = vis
 
       self.pose_last = pose_dict
 
-      # 4. Return refined poses (dict of numpy arrays)
+      # 4. Return refined poses — use cached tf_to_center (no GPU alloc per frame)
       return {
-          name: pose_dict[name] @ self.get_tf_to_centered_mesh_multi(name).cpu().numpy()
+          name: pose_dict[name] @ self._tf_to_center_np[name]
           for name in object_names
       }
 

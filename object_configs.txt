@@ -1,0 +1,106 @@
+    '''
+    OBJECT_CONFIGS = {
+        'choco_drink': {
+            'mesh_path': f'{code_dir}/demo_data/ycbv/mesh/choco_drink.ply',
+            'ref_img': f'{code_dir}/data_glue/choco_drink.jpg',
+            'scene_dir': f'{code_dir}/demo_data/ycbv',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (0, 255, 0),
+            'obj_id' : 1
+        },
+        'laser_vision': {
+            'mesh_path': f'{code_dir}/demo_data/ycbv/mesh/laser_vision.ply',
+            'ref_img': f'{code_dir}/data_glue/laser_vision.jpg',
+            'scene_dir': f'{code_dir}/demo_data/scene 96',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (255, 0, 0)
+        }
+
+    }
+
+    OBJECT_CONFIGS = {
+        'infield': {
+            'mesh_path': f'{code_dir}/demo_data/ycbv/mesh/infield_front.ply',
+            'ref_img': f'{code_dir}/data_glue/infield.jpg',
+            'scene_dir': f'{code_dir}/demo_data/scene 96',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (0, 255, 0)
+        },
+        'kellogs': {
+            'mesh_path': f'{code_dir}/demo_data/ycbv/mesh/kellogs.ply',
+            'ref_img': f'{code_dir}/data_glue/kellogs.jpg',
+            'scene_dir': f'{code_dir}/demo_data/ycbv',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (255, 0, 0),
+            'obj_id' : 8
+        }
+    }
+    
+    'bier_krate': {
+            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/blue_klt.ply',
+            'ref_img': f'{code_dir}/data_glue/bier_krate.png',
+            'scene_dir': f'{code_dir}/demo_data/kisten',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (0, 255, 0),
+            'obj_id' : 4
+        },
+    
+            'zivid': {
+            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/blue_klt.ply',
+            'ref_img': f'{code_dir}/data_glue/zivid_cardboard.png',
+            'scene_dir': f'{code_dir}/demo_data/kisten',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (0, 255, 0),
+            'obj_id' : 4
+        },
+    
+    # Add more objects as needed
+    '''
+    OBJECT_CONFIGS = {
+        'blue_klt': {
+            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/blue_klt.ply',
+            'ref_img': f'{code_dir}/data_glue/blue_klt.png',
+            'scene_dir': f'{code_dir}/demo_data/kisten',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (0, 255, 0),
+            'obj_id' : 4
+        },
+        'big_klt': {
+            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/big_klt.ply',
+            'ref_img': f'{code_dir}/data_glue/big_klt.png',
+            'scene_dir': f'{code_dir}/demo_data/kisten',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (255, 0, 0),
+            'obj_id' : 3
+        }
+    }
+    
+    # scene_12_4
+        OBJECT_CONFIGS = {
+        'ciatronic_box': {
+            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/ciatronic_box.ply',
+            'ref_img': f'{code_dir}/data_glue/ciatronic_box.png',
+            'scene_dir': f'{code_dir}/demo_data/kisten',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (0, 255, 0),
+            'obj_id' : 10
+        },
+        'small_klt': {
+            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/small_klt.ply',
+            'ref_img': f'{code_dir}/data_glue/big_klt.png',
+            'scene_dir': f'{code_dir}/demo_data/kisten',
+            'est_refine': 5,
+            'imgsz': 640,
+            'color': (255, 0, 0),
+            'obj_id' : 2
+        }
+    }

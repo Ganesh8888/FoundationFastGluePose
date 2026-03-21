@@ -20,6 +20,13 @@ from learning.datasets.h5_dataset import *
 from Utils import *
 from datareader import *
 
+# TensorRT (optional)
+try:
+    from trt_runtime import TRTModel
+    _HAS_TRT = True
+except ImportError:
+    _HAS_TRT = False
+
 
 
 @torch.inference_mode()
@@ -297,6 +304,29 @@ class PoseRefinePredictor:
     self.model.load_state_dict(ckpt)
 
     self.model.cuda().eval()
+    torch.set_default_tensor_type('torch.cuda.FloatTensor')
+
+    # --- TensorRT engine (optional, drop-in replacement for self.model) ---
+    self._trt_model = None
+    trt_dir = os.path.normpath(os.path.join(code_dir, '..', '..', 'weights', 'tensorrt'))
+    # Try new NVIDIA ONNX-based engine first, fall back to old name
+    for engine_name in ('refine_trt_engine.plan', 'refiner.engine'):
+        trt_engine_path = os.path.join(trt_dir, engine_name)
+        if os.path.isfile(trt_engine_path):
+            break
+    if _HAS_TRT and os.path.isfile(trt_engine_path):
+        try:
+            self._trt_model = TRTModel(trt_engine_path, model_type='refine')
+            logging.info(f"TensorRT refiner loaded from {trt_engine_path}")
+        except Exception as e:
+            logging.warning(f"TRT engine load failed, falling back to PyTorch: {e}")
+            self._trt_model = None
+    else:
+        if not _HAS_TRT:
+            logging.info("TensorRT not available, using PyTorch model")
+        else:
+            logging.info(f"TRT engine not found at {trt_engine_path}, using PyTorch model")
+
     logging.info("init done")
     self.last_trans_update = None
     self.last_rot_update = None
@@ -343,8 +373,11 @@ class PoseRefinePredictor:
         A = torch.cat([pose_data.rgbAs[b:b+bs].cuda(), pose_data.xyz_mapAs[b:b+bs].cuda()], dim=1).float()
         B = torch.cat([pose_data.rgbBs[b:b+bs].cuda(), pose_data.xyz_mapBs[b:b+bs].cuda()], dim=1).float()
         logging.info("forward start")
-        with torch.cuda.amp.autocast(enabled=self.amp):
-          output = self.model(A,B)
+        if self._trt_model is not None:
+            output = self._trt_model(A, B)
+        else:
+            with torch.cuda.amp.autocast(enabled=self.amp):
+              output = self.model(A,B)
         for k in output:
           output[k] = output[k].float()
         logging.info("forward done")
@@ -459,10 +492,8 @@ class PoseRefinePredictor:
       Multi-object simultaneous pose prediction.
       depth and xyz_map are now shared (scene-wide), not per object.
       """
-      torch.set_default_tensor_type('torch.cuda.FloatTensor')
       object_names = list(ob_in_cams_dict.keys())
       B = len(object_names)
-      logging.info(f'Predicting poses for objects: {object_names}')
 
       # Copy dict so input is not overwritten
       current_ob_in_cams_dict = ob_in_cams_dict.copy()
@@ -508,8 +539,12 @@ class PoseRefinePredictor:
               B_input = torch.cat([pose_data.rgbBs[b:b+bs].cuda(),
                                   pose_data.xyz_mapBs[b:b+bs].cuda()], dim=1).float()
 
-              with torch.cuda.amp.autocast(enabled=self.amp):
-                  output = self.model(A, B_input)
+              # Use TensorRT engine if available, else PyTorch
+              if self._trt_model is not None:
+                  output = self._trt_model(A, B_input)
+              else:
+                  with torch.cuda.amp.autocast(enabled=self.amp):
+                      output = self.model(A, B_input)
               for k in output:
                   output[k] = output[k].float()
 
@@ -597,7 +632,8 @@ class PoseRefinePredictor:
               canvas.append(row)
           canvas = make_grid_image(canvas, nrow=1, padding=2, pad_value=255)
 
-      torch.cuda.empty_cache()
+      # NOTE: Removed torch.cuda.empty_cache() — it forces a full CUDA sync every frame
+      # and kills tracking throughput. The allocator reuses memory automatically.
 
       # Return final updated poses
       return {obj_name: B_in_cams[i].data.cpu().numpy() for i, obj_name in enumerate(object_names)}, canvas

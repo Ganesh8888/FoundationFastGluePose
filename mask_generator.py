@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 # LightGlue / SuperPoint
-from lightglue import LightGlue, SuperPoint, match_pair
+from lightglue import LightGlue, SuperPoint, match_pair,  DISK, SIFT, ALIKED, DoGHardNet
 from lightglue.utils import load_image
 
 # FastSAM (Ultralytics wrapper)
@@ -110,14 +110,51 @@ def visualize_matches(
 
     return canvas
 
+def visualize_glue_matches(
+    img0, img1,
+    kpts0, kpts1,
+    color=(0, 255, 0),
+    radius=3,
+    line_thickness=1
+):
+    """
+    img0, img1: uint8 RGB images
+    kpts0, kpts1: Nx2 matched keypoints (numpy)
+    """
+
+    img0_np = (img0.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+    img1_np = (img1.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+
+    h0, w0 = img0_np.shape[:2]
+    h1, w1 = img1_np.shape[:2]
+
+    canvas = np.zeros((max(h0, h1), w0 + w1, 3), dtype=np.uint8)
+    canvas[:h0, :w0] = img0_np
+    canvas[:h1, w0:w0 + w1] = img1_np
+
+    for (x0, y0), (x1, y1) in zip(
+        kpts0.cpu().numpy(),
+        kpts1.cpu().numpy()
+    ):
+        p0 = (int(x0), int(y0))
+        p1 = (int(x1 + w0), int(y1))
+
+        cv2.circle(canvas, p0, 3, (0, 255, 0), -1)
+        cv2.circle(canvas, p1, 3, (0, 255, 0), -1)
+        cv2.line(canvas, p0, p1, (0, 255, 0), 1)
+
+    cv2.imshow("LightGlue matches", canvas)
+    cv2.waitKey(0)
+
+
 def show_keypoints(image, feats, title="SuperPoint Keypoints"):
     img = (image.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
     img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
 
     kpts = feats["keypoints"].cpu().numpy()
 
-    for x, y in kpts[:500]:          # draw only first 500
-        cv2.circle(img, (int(x), int(y)), 2, (0, 255, 0), -1)
+    for x, y in kpts[:2096]:          # draw only first 2096
+        cv2.circle(img, (int(x), int(y)), 5, (0, 255, 0), -1)
 
     cv2.imshow(title, img)
     cv2.waitKey(0)
@@ -143,8 +180,38 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
         kpts0, kpts1, matches = feats0["keypoints"], feats1["keypoints"], matches01["matches"]
         m_kpts0, m_kpts1 = kpts0[matches[..., 0]], kpts1[matches[..., 1]]
 
-        show_keypoints(image0, feats0, title="Reference Image Keypoints")
+        #show_keypoints(image0, feats0, title="Reference Image Keypoints")
         show_keypoints(image1, feats1, title="Scene Image Keypoints")
+
+        # Convert to numpy
+        img0_np = (image0.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+        img1_np = (image1.permute(1, 2, 0).cpu().numpy() * 255).astype(np.uint8)
+
+        h0, w0 = img0_np.shape[:2]
+        h1, w1 = img1_np.shape[:2]
+
+        canvas = np.zeros((max(h0, h1), w0 + w1, 3), dtype=np.uint8)
+        canvas[:h0, :w0] = img0_np
+        canvas[:h1, w0:w0 + w1] = img1_np
+
+        for (x0, y0), (x1, y1) in zip(
+            m_kpts0.cpu().numpy(),
+            m_kpts1.cpu().numpy()
+        ):
+            p0 = (int(x0), int(y0))
+            p1 = (int(x1 + w0), int(y1))
+
+            cv2.circle(canvas, p0, 3, (0, 255, 0), -1)
+            cv2.circle(canvas, p1, 3, (0, 255, 0), -1)
+            cv2.line(canvas, p0, p1, (0, 255, 0), 3)
+
+        #ligtglue_save_path = '//home/thesis_tracking/Desktop'
+
+        #cv2.imshow("LightGlue matches", canvas)
+        #cv2.imwrite(os.path.join(ligtglue_save_path, f"{Path(img_path).stem}_{object_name}_lightglue_matches.png"), canvas)
+        #cv2.waitKey(0)
+        #cv2.destroyAllWindows()
+
 
         pts = m_kpts1.cpu().numpy()
 
@@ -156,18 +223,18 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
         box_prompt = [x1, y1, x2, y2]
 
         img_draw = image1_np.copy()
-        cv2.rectangle(img_draw, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        cv2.rectangle(img_draw, (x1, y1), (x2, y2), (255, 0, 0), 10)
 
-        cv2.imshow("Bounding Box Prompt", img_draw)
-        cv2.waitKey(0)
+        #cv2.imshow("Bounding Box Prompt before RANSAC", img_draw)
+        #cv2.waitKey(0)
+        #cv2.destroyAllWindows()
 
-
-        '''
+        
         # RANSAC for robustness
         if len(m_kpts1) > 4:
             src_pts = m_kpts0.cpu().numpy()
             dst_pts = m_kpts1.cpu().numpy()
-            H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 5.0)
+            H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 2.0)
             if mask is not None:
                 inlier_mask = mask.ravel() == 1
                 robust_kpts1 = dst_pts[inlier_mask]
@@ -185,47 +252,21 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
                           min(int(x2 + pad), W_img - 1), min(int(y2 + pad), H_img - 1)]
             x1, y1, x2, y2 = map(int, box_prompt)
             img_draw = image1_np.copy()
-            cv2.rectangle(img_draw, (x1, y1), (x2, y2), (0, 255, 0), 2) 
+            cv2.rectangle(img_draw, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            cv2.imshow("Bounding Box Prompt after RANSAC", img_draw)
+            cv2.waitKey(0)
+            cv2.destroyAllWindows() 
             #debug_box_path = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}_box.png")
             #cv2.imwrite(debug_box_path, cv2.cvtColor(img_draw, cv2.COLOR_RGB2BGR))
-            cv2.imshow("Bounding Box Prompt", img_draw)
-            cv2.waitKey(0) 
         else:
             log.warning(f"No robust matches for '{object_name}', using full image bbox.")
             box_prompt = [0, 0, W_img - 1, H_img - 1]
 
-        # Prepare images for visualization
-        img0_np = image0.permute(1, 2, 0).cpu().numpy()
-        img1_np = image1.permute(1, 2, 0).cpu().numpy()
-
-        img0_np = (img0_np * 255).astype(np.uint8)
-        img1_np = (img1_np * 255).astype(np.uint8)
-
-        # Inlier mask from RANSAC
-        if 'mask' in locals() and mask is not None:
-            inlier_mask = mask.ravel().astype(bool)
-        else:
-            inlier_mask = None
-
-        vis_path = os.path.join(
-            save_dir,
-            f"{Path(img_path).stem}_{object_name}_matches.png"
-        )
-
-        visualize_matches(
-            img0_np,
-            img1_np,
-            src_pts if 'src_pts' in locals() else m_kpts0.cpu().numpy(),
-            dst_pts if 'dst_pts' in locals() else m_kpts1.cpu().numpy(),
-            inlier_mask=inlier_mask,
-            max_draw=80,
-            save_path=vis_path,
-            window_name=f"Matches: {object_name}"
-        )'''
+        
 
         # FastSAM inference (catch exceptions)
-        os.makedirs(save_dir, exist_ok=True)
-        mask_filename = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}.png")
+        #os.makedirs(save_dir, exist_ok=True)
+        #mask_filename = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}.png")
         try:
             # Use the shared FastSAM model; the model object will handle internal caching.
             results = fastsam_model(Image.open(img_path).convert("RGB"),
@@ -234,9 +275,10 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
         except Exception:
             log.exception(f"FastSAM inference failed for {object_name}; writing empty mask.")
             empty = np.zeros((H_img, W_img), dtype=np.uint8)
-            cv2.imwrite(mask_filename, empty)
+            #cv2.imwrite(mask_filename, empty)
             torch.cuda.empty_cache()
-            return mask_filename
+            return None
+            #return mask_filename
 
         # Save the best mask (largest area) or fallback empty
         try:
@@ -248,10 +290,11 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
                 else:
                     idx = 0
                 final_mask = (masks_np[idx] * 255).astype(np.uint8)
-                #cv2.imwrite(mask_filename, final_mask)
                 cv2.imshow("Final Mask", final_mask)
                 cv2.waitKey(0)
-                log.info(f"Saved mask for '{object_name}' -> {mask_filename}")
+                cv2.destroyAllWindows()
+                #cv2.imwrite(mask_filename, final_mask)
+                #log.info(f"Saved mask for '{object_name}' -> {mask_filename}")
             else:
                 log.warning(f"FastSAM returned no masks for {object_name}; writing empty mask.")
                 empty = np.zeros((H_img, W_img), dtype=np.uint8)
@@ -260,21 +303,22 @@ def fastglue_segment_object(img_path, ref_img_path, save_dir, object_name, devic
             log.exception("Error while saving mask; writing empty mask as fallback.")
             empty = np.zeros((H_img, W_img), dtype=np.uint8)
             #cv2.imwrite(mask_filename, empty)
+
         # Cleanup local refs
         if 'results' in locals():
             del results
         torch.cuda.empty_cache()
-        return mask_filename
+        return None
+        #return mask_filename
 
     except Exception:
         log.exception(f"Segmentation pipeline crashed for {object_name}; returning empty mask path.")
         H_img, W_img = 480, 640
-        os.makedirs(save_dir, exist_ok=True)
-        fallback = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}_empty.png")
-        cv2.imwrite(fallback, np.zeros((H_img, W_img), dtype=np.uint8))
-        torch.cuda.empty_cache()
-        return fallback
-
+        #os.makedirs(save_dir, exist_ok=True)
+        #fallback = os.path.join(save_dir, f"{Path(img_path).stem}_{object_name}_empty.png")
+        #cv2.imwrite(fallback, np.zeros((H_img, W_img), dtype=np.uint8))
+        #torch.cuda.empty_cache()
+        #return fallback
 
 def main():
     pipeline_start = time.time()
@@ -306,27 +350,27 @@ def main():
     # ----------------------------------------------------
     # Define objects (user should edit these paths)
     # ----------------------------------------------------
-    OBJECT_CONFIGS = {
-        'blue_klt': {
-            'mesh_path': f'{code_dir}/demo_data/kisten/mesh/blue_klt.ply',
-            'ref_img': f'{code_dir}/data_glue/blue_klt.png',
-            'scene_dir': f'{code_dir}/demo_data/kisten_blue_big_klt_multi',
-            'est_refine': 2,
-            'imgsz': 640,
-            'color': (255, 0, 0)
+    OBJECT_CONFIGS =  {   
+    'big_klt': {
+                'mesh_path': f'{code_dir}/demo_data/kisten/mesh/big_klt.ply',
+                'ref_img': f'{code_dir}/data_glue/big_klt.png',
+                'scene_dir': f'{code_dir}/demo_data/kisten',
+                'est_refine': 5,
+                'imgsz': 640,
+                'color': (255, 0, 0),
+                'obj_id' : 3
+            }
         }
-        # Add more objects as needed
-    }
 
     # ----------------------------------------------------
     # Initialize shared heavyweight models once
     # ----------------------------------------------------
-    log.info("Initializing shared models (SuperPoint, LightGlue, FastSAM). This may take a while...")
+    log.info("Initializing shared models (DISK, LightGlue, FastSAM). This may take a while...")
     try:
-        shared_extractor = SuperPoint(max_num_keypoints=1024).eval().to(device)
-        shared_matcher = LightGlue(features="superpoint", depth_confidence=0.9, width_confidence=0.95).eval().to(device)
+        shared_extractor = DISK(max_num_keypoints=2048).eval().to(device)
+        shared_matcher = LightGlue(features="disk", depth_confidence=0.9, width_confidence=0.95).eval().to(device)
     except Exception:
-        log.exception("Failed to initialize LightGlue/SuperPoint.")
+        log.exception("Failed to initialize LightGlue/Superpoint.")
         sys.exit(1)
 
     try:
@@ -341,10 +385,14 @@ def main():
 
 
     # Determine frame0 path from one object's scene_dir (assumes they share same dataset)
-    sample_scene_dir = next(iter(OBJECT_CONFIGS.values()))['scene_dir']
+    #sample_scene_dir = next(iter(OBJECT_CONFIGS.values()))['scene_dir']
+    sample_scene_dir = OBJECT_CONFIGS['big_klt']['scene_dir']
     img_path_frame0 = os.path.join(sample_scene_dir, "rgb", "000011.png")
-    mask_save_dir = os.path.join(sample_scene_dir, "masks")
-    os.makedirs(mask_save_dir, exist_ok=True)
+    #img_path_frame0 = '/home/thesis_tracking/Desktop/DATASET/test_bin/000163/rgb/000000.jpg'
+    #img_path_frame0 = '/home/thesis_tracking/Desktop/hopev2/test/000002/rgb/000027.png'
+    #img_path_frame0 = '/home/thesis_tracking/FoundationPose/demo_data/ycbv/rgb/000000.jpg'
+    #mask_save_dir = os.path.join(sample_scene_dir, "masks")
+    #os.makedirs(mask_save_dir, exist_ok=True)
 
     # Run segmentation for each object
     mask_paths = {}
@@ -353,7 +401,8 @@ def main():
         mask_path = fastglue_segment_object(
             img_path=img_path_frame0,
             ref_img_path=cfg['ref_img'],
-            save_dir=mask_save_dir,
+            #save_dir=mask_save_dir,
+            save_dir=None,  # No need to save masks to disk for this demo; we can keep them in memory if desired.
             object_name=obj_name,
             device=device,
             extractor=shared_extractor,
