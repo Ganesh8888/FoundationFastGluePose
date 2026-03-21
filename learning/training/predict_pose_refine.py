@@ -20,6 +20,13 @@ from learning.datasets.h5_dataset import *
 from Utils import *
 from datareader import *
 
+# TensorRT (optional)
+try:
+    from trt_runtime import TRTModel
+    _HAS_TRT = True
+except ImportError:
+    _HAS_TRT = False
+
 
 
 @torch.inference_mode()
@@ -88,6 +95,162 @@ def make_crop_data_batch(render_size, ob_in_cams, mesh, rgb, depth, K, crop_rati
 
   return pose_data
 
+@torch.inference_mode()
+def make_crop_data_batch_multi(
+    render_size, ob_in_cams_dict: dict, mesh_dict: dict,
+    rgb: np.ndarray, depth, K, crop_ratio,
+    xyz_map=None, normal_map_dict=None,
+    mesh_diameter_dict: dict = None, cfg=None, glctx=None,
+    mesh_tensors_dict=None, dataset=None):
+
+    logging.info("Welcome make_crop_data_batch_multi")
+    
+    # 1. Setup Data Structures
+    object_names = list(ob_in_cams_dict.keys())
+    B = len(object_names)
+
+    # ---- depth is a single global image, not a dict ----
+    H, W = depth.shape[:2]
+
+    # Prepare global tensors (Observed Scene)
+    rgb_scene_tensor = (
+        torch.as_tensor(rgb, device='cuda', dtype=torch.float)
+        .permute(2,0,1)[None]
+        .expand(B, -1, -1, -1)
+    )
+    
+    tf_to_crops_list = []
+    rgb_rs, depth_rs, normal_rs, xyz_map_rs = [], [], [], []
+    
+    # Constant crop box
+    bbox2d_crop = torch.as_tensor(
+        np.array([0, 0, cfg['input_resize'][0]-1, cfg['input_resize'][1]-1]).reshape(2,2),
+        device='cuda', dtype=torch.float
+    )
+
+    # Convert shared xyz_map to tensor
+    xyz_map_tensor = torch.as_tensor(xyz_map, device='cuda', dtype=torch.float)
+
+    # 2. Iterate per-object
+    for i, name in enumerate(object_names):
+
+        mesh = mesh_dict[name]
+        pose = torch.as_tensor(ob_in_cams_dict[name], dtype=torch.float,
+                               device='cuda').unsqueeze(0)
+        mesh_tensor = mesh_tensors_dict[name]
+        mesh_diameter = mesh_diameter_dict[name]
+        
+        # Compute crop matrix for this object
+        tf_to_crop = compute_crop_window_tf_batch(
+            pts=mesh.vertices,
+            H=H, W=W,
+            poses=pose,
+            K=K,
+            crop_ratio=crop_ratio,
+            out_size=(render_size[1], render_size[0]),
+            method='box_3d',
+            mesh_diameter=mesh_diameter
+        )
+        tf_to_crops_list.append(tf_to_crop)
+
+        bbox2d_ori = transform_pts(bbox2d_crop, tf_to_crop.inverse()).reshape(-1, 4)
+
+        extra = {}
+        rgb_r, depth_r, normal_r = nvdiffrast_render(
+            K=K, H=H, W=W,
+            ob_in_cams=pose,
+            context='cuda',
+            get_normal=cfg['use_normal'],
+            glctx=glctx,
+            mesh_tensors=mesh_tensor,
+            output_size=cfg['input_resize'],
+            bbox2d=bbox2d_ori,
+            use_light=True,
+            extra=extra
+        )
+        
+        rgb_rs.append(rgb_r)
+        depth_rs.append(depth_r[..., None])
+        normal_rs.append(normal_r)
+        xyz_map_rs.append(extra.get('xyz_map', xyz_map_tensor))  # fallback to shared xyz_map
+
+    # 3. Stack (A-side)
+    rgbAs = torch.cat(rgb_rs, dim=0).permute(0,3,1,2) * 255
+    depthAs = torch.cat(depth_rs, dim=0).permute(0,3,1,2)
+    xyz_mapAs = torch.cat(xyz_map_rs, dim=0).permute(0,3,1,2)
+
+    normalAs = (
+        torch.cat(normal_rs, dim=0).permute(0,3,1,2)
+        if cfg['use_normal'] else None
+    )
+
+    # 4. Warp observed (B-side)
+    tf_to_crops = torch.cat(tf_to_crops_list, dim=0)
+
+    rgbBs = kornia.geometry.transform.warp_perspective(
+        rgb_scene_tensor,
+        tf_to_crops,
+        dsize=render_size,
+        mode='bilinear',
+        align_corners=False
+    )
+
+    # xyz map B-side (shared tensor expanded per object)
+    xyz_map_scene_tensor = xyz_map_tensor[None].expand(B, -1, -1, -1).permute(0,3,1,2)
+    xyz_mapBs = kornia.geometry.transform.warp_perspective(
+        xyz_map_scene_tensor,
+        tf_to_crops,
+        dsize=render_size,
+        mode='nearest',
+        align_corners=False
+    )
+
+    # normals B-side
+    if cfg['use_normal'] and normal_map_dict is not None:
+        normal_scene_tensor = torch.stack(
+            [torch.as_tensor(normal_map_dict[o], device='cuda', dtype=torch.float)
+             for o in object_names], dim=0
+        ).permute(0,3,1,2)
+
+        normalBs = kornia.geometry.transform.warp_perspective(
+            normal_scene_tensor,
+            tf_to_crops,
+            dsize=render_size,
+            mode='nearest',
+            align_corners=False
+        )
+    else:
+        normalBs = None
+
+    # 5. Pack data
+    poseA = torch.stack(
+        [torch.as_tensor(ob_in_cams_dict[o], dtype=torch.float, device='cuda')
+         for o in object_names],
+        dim=0
+    )
+    Ks = torch.as_tensor(K, device='cuda', dtype=torch.float).reshape(1,3,3)
+    mesh_diameters = torch.tensor(
+        [mesh_diameter_dict[o] for o in object_names],
+        dtype=torch.float, device='cuda'
+    )
+
+    pose_data = BatchPoseData(
+        rgbAs=rgbAs, rgbBs=rgbBs,
+        depthAs=None, depthBs=None,
+        normalAs=normalAs, normalBs=normalBs,
+        poseA=poseA, poseB=None,
+        xyz_mapAs=xyz_mapAs, xyz_mapBs=xyz_mapBs,
+        tf_to_crops=tf_to_crops,
+        Ks=Ks,
+        mesh_diameters=mesh_diameters
+    )
+    
+    pose_data = dataset.transform_batch(
+        batch=pose_data, H_ori=H, W_ori=W, bound=1
+    )
+
+    logging.info("pose batch data multi done")
+    return pose_data
 
 
 class PoseRefinePredictor:
@@ -141,6 +304,29 @@ class PoseRefinePredictor:
     self.model.load_state_dict(ckpt)
 
     self.model.cuda().eval()
+    torch.set_default_tensor_type('torch.cuda.FloatTensor')
+
+    # --- TensorRT engine (optional, drop-in replacement for self.model) ---
+    self._trt_model = None
+    trt_dir = os.path.normpath(os.path.join(code_dir, '..', '..', 'weights', 'tensorrt'))
+    # Try new NVIDIA ONNX-based engine first, fall back to old name
+    for engine_name in ('refine_trt_engine.plan', 'refiner.engine'):
+        trt_engine_path = os.path.join(trt_dir, engine_name)
+        if os.path.isfile(trt_engine_path):
+            break
+    if _HAS_TRT and os.path.isfile(trt_engine_path):
+        try:
+            self._trt_model = TRTModel(trt_engine_path, model_type='refine')
+            logging.info(f"TensorRT refiner loaded from {trt_engine_path}")
+        except Exception as e:
+            logging.warning(f"TRT engine load failed, falling back to PyTorch: {e}")
+            self._trt_model = None
+    else:
+        if not _HAS_TRT:
+            logging.info("TensorRT not available, using PyTorch model")
+        else:
+            logging.info(f"TRT engine not found at {trt_engine_path}, using PyTorch model")
+
     logging.info("init done")
     self.last_trans_update = None
     self.last_rot_update = None
@@ -187,8 +373,11 @@ class PoseRefinePredictor:
         A = torch.cat([pose_data.rgbAs[b:b+bs].cuda(), pose_data.xyz_mapAs[b:b+bs].cuda()], dim=1).float()
         B = torch.cat([pose_data.rgbBs[b:b+bs].cuda(), pose_data.xyz_mapBs[b:b+bs].cuda()], dim=1).float()
         logging.info("forward start")
-        with torch.cuda.amp.autocast(enabled=self.amp):
-          output = self.model(A,B)
+        if self._trt_model is not None:
+            output = self._trt_model(A, B)
+        else:
+            with torch.cuda.amp.autocast(enabled=self.amp):
+              output = self.model(A,B)
         for k in output:
           output[k] = output[k].float()
         logging.info("forward done")
@@ -293,4 +482,159 @@ class PoseRefinePredictor:
       return B_in_cams_out, canvas
 
     return B_in_cams_out, None
+
+  @torch.inference_mode()
+  def predict_multi(self, rgb, depth, K, ob_in_cams_dict={},
+                    xyz_map=None, normal_map_dict={}, get_vis=False,
+                    mesh_dict=None, mesh_tensors_dict={}, glctx=None,
+                    mesh_diameter_dict={}, iteration=5):
+      """
+      Multi-object simultaneous pose prediction.
+      depth and xyz_map are now shared (scene-wide), not per object.
+      """
+      object_names = list(ob_in_cams_dict.keys())
+      B = len(object_names)
+
+      # Copy dict so input is not overwritten
+      current_ob_in_cams_dict = ob_in_cams_dict.copy()
+
+      # Prepare mesh tensors if needed
+      if mesh_tensors_dict is None:
+          mesh_tensors_dict = {o: make_mesh_tensors(mesh_dict[o]) for o in object_names}
+
+      # Convert shared tensors
+      depth_tensor = torch.as_tensor(depth, device='cuda', dtype=torch.float)
+      xyz_map_tensor = torch.as_tensor(xyz_map, device='cuda', dtype=torch.float)
+
+      # Iterative refinement
+      for it in range(iteration):
+          logging.info(f"Iteration {it+1}/{iteration}: preparing batch crop data")
+
+          # Generate batch crop data (shared depth & xyz_map)
+          pose_data = make_crop_data_batch_multi(
+              render_size=self.cfg.input_resize,
+              ob_in_cams_dict=current_ob_in_cams_dict,
+              mesh_dict=mesh_dict,
+              rgb=rgb,
+              depth=depth_tensor,        # shared depth
+              K=K,
+              crop_ratio=self.cfg['crop_ratio'],
+              xyz_map=xyz_map_tensor,    # shared xyz_map
+              normal_map_dict=normal_map_dict,
+              mesh_diameter_dict=mesh_diameter_dict,
+              cfg=self.cfg,
+              glctx=glctx,
+              mesh_tensors_dict=mesh_tensors_dict,
+              dataset=self.dataset
+          )
+
+          # Forward pass
+          bs = 1024
+          B_in_cams_updated = []
+
+          for b in range(0, pose_data.rgbAs.shape[0], bs):
+              A = torch.cat([pose_data.rgbAs[b:b+bs].cuda(),
+                            pose_data.xyz_mapAs[b:b+bs].cuda()], dim=1).float()
+
+              B_input = torch.cat([pose_data.rgbBs[b:b+bs].cuda(),
+                                  pose_data.xyz_mapBs[b:b+bs].cuda()], dim=1).float()
+
+              # Use TensorRT engine if available, else PyTorch
+              if self._trt_model is not None:
+                  output = self._trt_model(A, B_input)
+              else:
+                  with torch.cuda.amp.autocast(enabled=self.amp):
+                      output = self.model(A, B_input)
+              for k in output:
+                  output[k] = output[k].float()
+
+              # --- TRANS DELTA ---
+              trans_normalizer = self.cfg['trans_normalizer']
+              if not isinstance(trans_normalizer, float):
+                  trans_normalizer = torch.as_tensor(
+                      list(trans_normalizer), device='cuda', dtype=torch.float
+                  ).reshape(1,3)
+
+              if self.cfg['trans_rep'] == 'tracknet':
+                  if not self.cfg['normalize_xyz']:
+                      trans_delta = torch.tanh(output["trans"]) * trans_normalizer
+                  else:
+                      trans_delta = output["trans"]
+
+              elif self.cfg['trans_rep'] == 'deepim':
+                  current_Ks = pose_data.Ks if pose_data.Ks.shape[0]==1 else pose_data.Ks[b:b+bs]
+
+                  def project_and_transform_to_crop(centers):
+                      uvs = (current_Ks @ centers.reshape(-1,3,1)).reshape(-1,3)
+                      uvs = uvs / uvs[:,2:3]
+                      uvs = (pose_data.tf_to_crops[b:b+bs] @ uvs.reshape(-1,3,1)).reshape(-1,3)
+                      return uvs[:, :2]
+
+                  rot_delta = output["rot"]
+                  z_pred = output['trans'][:,2] * pose_data.poseA[b:b+bs][...,2,3]
+                  uvA_crop = project_and_transform_to_crop(pose_data.poseA[b:b+bs][...,:3,3])
+                  uv_pred_crop = uvA_crop + output['trans'][:,:2] * self.cfg['input_resize'][0]
+                  uv_pred = transform_pts(uv_pred_crop, pose_data.tf_to_crops[b:b+bs].inverse().cuda())
+                  center_pred = torch.cat([uv_pred,
+                                          torch.ones((len(rot_delta),1),
+                                                      dtype=torch.float, device='cuda')],
+                                          dim=-1)
+                  center_pred = (current_Ks.inverse().cuda() @ center_pred.reshape(len(rot_delta),3,1)
+                                ).reshape(len(rot_delta),3) * z_pred.reshape(len(rot_delta),1)
+                  trans_delta = center_pred - pose_data.poseA[b:b+bs][...,:3,3]
+              else:
+                  trans_delta = output["trans"]
+
+              # --- ROT DELTA ---
+              if self.cfg['rot_rep'] == 'axis_angle':
+                  rot_mat_delta = torch.tanh(output["rot"]) * self.cfg['rot_normalizer']
+                  rot_mat_delta = so3_exp_map(rot_mat_delta).permute(0,2,1)
+              elif self.cfg['rot_rep'] == '6d':
+                  rot_mat_delta = rotation_6d_to_matrix(output['rot']).permute(0,2,1)
+
+              # --- NORMALIZE XYZ ---
+              if self.cfg['normalize_xyz']:
+                  current_diams = pose_data.mesh_diameters[b:b+bs].reshape(-1,1)
+                  trans_delta *= (current_diams / 2)
+
+              # Compute updated pose
+              B_in_cam = egocentric_delta_pose_to_pose(
+                  pose_data.poseA[b:b+bs],
+                  trans_delta=trans_delta,
+                  rot_mat_delta=rot_mat_delta
+              )
+              B_in_cams_updated.append(B_in_cam)
+
+          # Update dictionary for next iteration
+          B_in_cams = torch.cat(B_in_cams_updated, dim=0).reshape(B,4,4)
+          for i, name in enumerate(object_names):
+              current_ob_in_cams_dict[name] = B_in_cams[i]
+
+      # Store final updates
+      self.last_trans_update = trans_delta
+      self.last_rot_update = rot_mat_delta
+
+      # Visualization (optional)
+      canvas = None
+      if get_vis:
+          logging.info("Generating visualization for multi-object batch")
+          canvas = []
+          for idx, obj_name in enumerate(object_names):
+              row = []
+              rgbA_vis = (pose_data.rgbAs[idx]*255).permute(1,2,0).data.cpu().numpy()
+              rgbB_vis = (pose_data.rgbBs[idx]*255).permute(1,2,0).data.cpu().numpy()
+              row.extend([rgbA_vis, rgbB_vis])
+              depthA = pose_data.xyz_mapAs[idx][2].data.cpu().numpy().reshape(depth.shape[:2])
+              row.append(depthA)
+              row = make_grid_image(row, nrow=len(row), padding=2, pad_value=255)
+              row = cv_draw_text(row, text=f'id:{obj_name}', uv_top_left=(10,10),
+                                color=(0,255,0), fontScale=0.5)
+              canvas.append(row)
+          canvas = make_grid_image(canvas, nrow=1, padding=2, pad_value=255)
+
+      # NOTE: Removed torch.cuda.empty_cache() — it forces a full CUDA sync every frame
+      # and kills tracking throughput. The allocator reuses memory automatically.
+
+      # Return final updated poses
+      return {obj_name: B_in_cams[i].data.cpu().numpy() for i, obj_name in enumerate(object_names)}, canvas
 
