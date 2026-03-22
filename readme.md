@@ -198,8 +198,6 @@ Run the offline pipeline with `multi_object_pipeline.py` to perform segmentation
 
 See the Usage section above for quick offline and realtime run commands.
 
- 
-
 ## Citation
 
 If you use this pipeline in your research, please cite:
