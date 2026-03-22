@@ -3,102 +3,229 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>FoundationFastGluePose - Demo Videos</title>
+  <title>FoundationFastGluePose - Thesis Demo</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="site-brand">
+      <p class="eyebrow">Master Thesis Project</p>
       <h1>FoundationFastGluePose</h1>
-      <p class="tagline">Multi-object 6D pose estimation - demo &amp; examples</p>
+      <p class="tagline">A modular multi-object 6D pose estimation pipeline built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
     </div>
     <nav class="site-nav">
       <a href="#overview">Overview</a>
-      <a href="#installation">Installation</a>
-      <a href="#quickstart">Quickstart</a>
-      <a href="#demos">Demos</a>
-      <a href="#benchmarks">Benchmarks</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#reproducibility">Reproducibility</a>
+      <a href="#limitations">Limitations</a>
       <a href="#citation">Citation</a>
     </nav>
   </header>
 
   <main>
-    <div class="grid">
-      <article class="card">
-        <h3>TITAN&nbsp;XP (sped up 4x)</h3>
-        <div class="video-wrap">
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            poster="assets/titan_xp_4x_thumbnail.png"
-            src="assets/titan_xp_4x.mp4"
-          >
-            <source src="assets/titan_xp_4x.mp4" type="video/mp4" />
-            Your browser does not support the video tag.
-          </video>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Project Showcase</p>
+        <h2>Presenting the system, not just the code</h2>
+        <p>This page summarizes the thesis work behind FoundationFastGluePose: the problem setting, the system design, the qualitative results, and the practical choices that made the pipeline run in constrained and high-end GPU settings.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://github.com/Ganesh8888/FoundationFastGluePose" target="_blank" rel="noopener">View Repository</a>
+          <a class="button secondary" href="#results">Watch Demos</a>
         </div>
-        <p>Note: the clip is sped up 4x to compensate for slower tracking on TITAN&nbsp;XP.</p>
-        <p><a class="link" href="assets/titan_xp_4x.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
-      </article>
-
-      <article class="card">
-        <h3>RTX 4090 - high resolution</h3>
-        <div class="video-wrap">
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            poster="assets/realstream_4090_high_res_thumbnail.png"
-            src="assets/realstream_4090_high_res.mp4"
-          >
-            <source src="assets/realstream_4090_high_res.mp4" type="video/mp4" />
-            Your browser does not support the video tag.
-          </video>
+      </div>
+      <div class="hero-panel">
+        <div class="stat-card">
+          <span class="stat-label">Task</span>
+          <strong>Multi-object 6D pose estimation</strong>
         </div>
-        <p>Shows promising inference speed on an RTX 4090.</p>
-        <p><a class="link" href="assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
-      </article>
-    </div>
+        <div class="stat-card">
+          <span class="stat-label">Core stack</span>
+          <strong>FastSAM + DISK/LightGlue + FoundationPose</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Focus</span>
+          <strong>Practical deployment under memory constraints</strong>
+        </div>
+      </div>
+    </section>
 
-    <section id="overview" class="hero">
+    <section id="overview" class="section">
       <h2>Overview</h2>
-      <p>This repository implements a lightweight, modular pipeline for multi-object 6D pose estimation combining segmentation (FastSAM), robust matching (DISK + LightGlue) and NVIDIA FoundationPose-based pose estimation and tracking. The site contains runnable demos, demo videos, and quickstart instructions to reproduce the results locally.</p>
+      <p>FoundationFastGluePose is a thesis-driven attempt to turn strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation. The pipeline segments objects, matches them against object-specific references, initializes per-object pose with FoundationPose, and then tracks multiple objects through the scene.</p>
+      <div class="info-grid">
+        <article class="info-card">
+          <h3>Problem</h3>
+          <p>Estimating and tracking 6D object pose in cluttered scenes becomes harder when several objects must be initialized reliably and GPU memory is limited.</p>
+        </article>
+        <article class="info-card">
+          <h3>Thesis angle</h3>
+          <p>The contribution is system-level: combining strong models into a modular, memory-aware pipeline that remains practical on hardware such as a TITAN XP with 12 GB VRAM.</p>
+        </article>
+        <article class="info-card">
+          <h3>Execution modes</h3>
+          <p>The repository supports both offline RGB-D processing and live RealSense streaming so the same ideas can be demonstrated in controlled and realtime scenarios.</p>
+        </article>
+      </div>
     </section>
 
-    <section id="installation" class="section">
-      <h2>Installation</h2>
-      <p>Recommended environment: <strong>conda</strong> with Python 3.9. The core dependencies are listed in <code>requirements.txt</code>. A minimal install sequence:</p>
-      <pre><code>conda create -n FFGP python=3.9 -y
-conda activate FFGP
-python -m pip install -r requirements.txt
-python -m pip install --quiet --no-cache-dir git+https://github.com/NVlabs/nvdiffrast.git
-python -m pip install --quiet --no-index --no-cache-dir pytorch3d -f https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/py39_cu118_pyt200/download.html
-      </code></pre>
-      <p>See repository <code>README.md</code> for complete build steps (extensions, Eigen, LightGlue install).</p>
+    <section id="method" class="section">
+      <h2>Method</h2>
+      <p>The system combines segmentation, local feature matching, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
+      <figure class="figure">
+        <img src="assets/pipeline_overview.png" alt="Pipeline overview diagram for FoundationFastGluePose" />
+        <figcaption>The pipeline separates heavy initialization from lower-memory tracking to keep the system practical on constrained GPUs.</figcaption>
+      </figure>
+      <div class="step-grid">
+        <article class="step-card">
+          <span class="step-index">01</span>
+          <h3>Segmentation</h3>
+          <p>FastSAM proposes object masks on the initial frame, producing candidate regions for object-specific processing.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-index">02</span>
+          <h3>Matching</h3>
+          <p>DISK + LightGlue match reference images against segmented regions to associate objects robustly before pose initialization.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-index">03</span>
+          <h3>Sequential initialization</h3>
+          <p>FoundationPose registers each object one at a time, reducing simultaneous memory pressure during the heaviest stage.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-index">04</span>
+          <h3>Multi-object tracking</h3>
+          <p>Once initialized, the active estimators continue pose tracking across later frames with much lower memory overhead.</p>
+        </article>
+      </div>
     </section>
 
-    <section id="quickstart" class="section">
-      <h2>Quickstart</h2>
-      <p>Run the offline pipeline (process demo frames):</p>
-      <pre><code>python multi_object_pipeline.py \
+    <section class="section">
+      <h2>Contributions</h2>
+      <ul class="feature-list">
+        <li>A modular integration of FastSAM, DISK + LightGlue, and FoundationPose for multi-object 6D pose estimation.</li>
+        <li>A memory-aware execution order tailored to practical deployment rather than only ideal hardware.</li>
+        <li>Support for both offline dataset evaluation and live RealSense streaming.</li>
+        <li>Visual debugging outputs and demo assets intended to make the pipeline easier to inspect and present.</li>
+      </ul>
+    </section>
+
+    <section id="results" class="section">
+      <h2>Results</h2>
+      <p>The repository emphasizes qualitative evaluation and demonstrable system behavior. The videos below show the pipeline running on different hardware profiles, while the GIF illustrates a representative tracking output from the offline pipeline.</p>
+
+      <div class="media-highlight">
+        <img src="assets/blue_klt_big_klt.gif" alt="Animated qualitative result for blue_klt and big_klt tracking" />
+        <div>
+          <h3>Offline qualitative output</h3>
+          <p>The offline pipeline saves per-frame visualizations under the debug directory and can be used to inspect initialization quality, tracking stability, and scene-level behavior frame by frame.</p>
+        </div>
+      </div>
+
+      <div class="grid">
+        <article class="card">
+          <h3>TITAN XP demo (sped up 4x)</h3>
+          <div class="video-wrap">
+            <video controls playsinline preload="metadata" poster="assets/titan_xp_4x_thumbnail.png" src="assets/titan_xp_4x.mp4">
+              <source src="assets/titan_xp_4x.mp4" type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+          <p>This clip represents the constrained-hardware story of the thesis: the pipeline was designed to stay usable under a 12 GB TITAN XP setup.</p>
+          <p><a class="link" href="assets/titan_xp_4x.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
+        </article>
+
+        <article class="card">
+          <h3>RTX 4090 high-resolution demo</h3>
+          <div class="video-wrap">
+            <video controls playsinline preload="metadata" poster="assets/realstream_4090_high_res_thumbnail.png" src="assets/realstream_4090_high_res.mp4">
+              <source src="assets/realstream_4090_high_res.mp4" type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+          <p>This clip shows the same overall system in a more comfortable hardware setting, allowing higher-throughput and higher-resolution demonstration.</p>
+          <p><a class="link" href="assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
+        </article>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hardware</th>
+              <th>Scenario</th>
+              <th>Takeaway</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>TITAN XP 12 GB</td>
+              <td>Multi-object tracking demo</td>
+              <td>Demonstrates feasibility under limited VRAM with slower runtime.</td>
+            </tr>
+            <tr>
+              <td>RTX 4090</td>
+              <td>High-resolution realtime demo</td>
+              <td>Demonstrates the same pipeline under a stronger hardware budget.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="reproducibility" class="section">
+      <h2>Reproducibility</h2>
+      <p>The repository includes two main entry points: one for offline processing and one for realtime streaming. Both require FastSAM weights, FoundationPose dependencies, and object-specific configuration entries.</p>
+      <div class="info-grid">
+        <article class="info-card">
+          <h3>Offline pipeline</h3>
+          <pre><code>python multi_object_pipeline.py \
   --fastsam_weights ./weights/FastSAM-x.pt \
   --imgsz 640 \
   --debug 1 \
-  --debug_dir ./debug
-      </code></pre>
-      <p>Run realtime demo using a RealSense:</p>
-      <pre><code>python realstream.py \
+  --debug_dir ./debug</code></pre>
+        </article>
+        <article class="info-card">
+          <h3>Realtime pipeline</h3>
+          <pre><code>python realstream.py \
   --fastsam_weights ./weights/FastSAM-x.pt \
   --imgsz 640 \
   --debug_dir ./debug \
   --draw_overlays 1 \
-  --draw_fps_text 0
-      </code></pre>
+  --draw_fps_text 0</code></pre>
+        </article>
+      </div>
+      <p>The top-level `OBJECT_CONFIGS` dictionaries in `multi_object_pipeline.py` and `realstream.py` define the meshes, reference images, and scene paths for each object. This makes the current implementation flexible, although still more research-oriented than end-user oriented.</p>
     </section>
 
-    <footer>
-      <p>Back to <a href="https://github.com/Ganesh8888/FoundationFastGluePose">repository</a> - enable Pages from Settings -> Pages -> Source: <code>main</code> / <code>/docs</code>.</p>
+    <section id="limitations" class="section">
+      <h2>Limitations</h2>
+      <ul class="feature-list">
+        <li>The pipeline depends strongly on segmentation quality and on having suitable reference imagery for robust matching.</li>
+        <li>Runtime and deployment complexity are still shaped by CUDA, PyTorch3D, and FoundationPose environment requirements.</li>
+        <li>The current presentation is strongest on qualitative results; a standardized benchmark table would further strengthen the thesis case.</li>
+        <li>Configuration is currently code-driven through Python dictionaries rather than a formal experiment configuration layer.</li>
+      </ul>
+    </section>
+
+    <section class="section">
+      <h2>How To Present This Work</h2>
+      <p>For thesis presentation, this project works best as a three-part package: the repository for reproducibility, this GitHub Pages site for visual storytelling, and a thesis PDF or slide deck for the formal academic narrative. If you add a report PDF later, link it here and in the repository root.</p>
+    </section>
+
+    <section id="citation" class="section">
+      <h2>Citation</h2>
+      <p>If you use this repository, please cite the project itself as well as the original papers behind FoundationPose, FastSAM, DISK, and LightGlue.</p>
+      <pre><code>@software{foundationfastgluepose,
+  author = {Ganesh},
+  title = {FoundationFastGluePose},
+  year = {2024},
+  url = {https://github.com/Ganesh8888/FoundationFastGluePose}
+}</code></pre>
+    </section>
+
+    <footer class="footer">
+      <p><a href="https://github.com/Ganesh8888/FoundationFastGluePose">GitHub Repository</a> | GitHub Pages source: <code>main</code> branch, <code>/docs</code> folder.</p>
     </footer>
   </main>
 
