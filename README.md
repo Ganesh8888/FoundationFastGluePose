@@ -4,34 +4,27 @@
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
-FoundationFastGluePose is the implementation companion to the thesis "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It combines FastSAM for instance segmentation, DISK + LightGlue for object identification, and NVIDIA FoundationPose for 6D pose estimation and tracking. The project focuses on industrial deployment constraints: modular design, reproducible evaluation, and a memory-aware execution strategy that was formulated for a 12 GB TITAN XP setting and also demonstrated on an RTX 4090.
+FoundationFastGluePose is the implementation companion to the thesis "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It combines DISK + LightGlue for object identification, FastSAM for mask generation, and NVIDIA FoundationPose for 6D pose estimation and tracking. The project is centered on unseen-object handling and constrained deployment, with a formulation that stays within a 12 GB TITAN XP budget and is also demonstrated on an RTX 4090.
 
-[Live Demo Site](https://Ganesh8888.github.io/FoundationFastGluePose/) | [Repository](https://github.com/Ganesh8888/FoundationFastGluePose)
+[Live Demo Site](https://Ganesh8888.github.io/FoundationFastGluePose/)
 
 ![Pipeline Overview](assets/pipeline_overview.png)
 
-## Abstract
+## Overview
 
-This work addresses the problem of multi-object 6D pose estimation and tracking for unseen objects in industrial scenes under constrained computational resources. The proposed pipeline builds on FoundationPose, which offers strong performance for unseen objects but requires an externally provided positional binary mask. To address that deployment limitation, the system integrates feature extraction and matching together with lightweight segmentation to generate reliable masks automatically. The resulting pipeline performs object identification, binary mask generation, per-object pose registration, and temporal tracking while explicitly managing memory use through sequential initialization.
+This work addresses multi-object 6D pose estimation and tracking for unseen objects in industrial scenes under constrained computational resources. The pipeline extends FoundationPose, which requires an externally provided positional binary mask, by adding feature-based object identification and lightweight mask generation. The core design choice is sequential pose registration followed by lower-cost multi-object tracking, which keeps the pipeline executable under a fixed 12 GB VRAM limit.
 
-## Key Contributions
+## Key Points
 
-- A lightweight multi-object pose estimation and tracking pipeline designed for constrained industrial deployment.
-- An adaptation of FoundationPose from single-object processing to multi-object processing through explicit management of multiple object states.
-- A mask-generation stage built from DISK + LightGlue and FastSAM so FoundationPose can be used without externally supplied binary masks.
-- A sequential pose-registration strategy that keeps the full pipeline within a 12 GB GPU budget.
-- A structured evaluation covering BOP pose accuracy, segmentation-mask impact, runtime, memory usage, and failure-case analysis.
-
-## Project At A Glance
-
-- Problem: multi-object 6D pose estimation and tracking of unseen objects in cluttered industrial scenes.
-- Main scripts: `multi_object_pipeline.py` for offline processing and `realstream.py` for live streaming.
-- Demo assets: videos, thumbnails, GIFs, and a hosted GitHub Pages site under `docs/`.
-- Hardware story: formulated around a constrained 12 GB TITAN XP budget and demonstrated on RTX 4090 as well.
+- Multi-object 6D pose estimation and tracking for unseen objects.
+- FoundationPose extended from single-object processing to coordinated multi-object processing.
+- DISK + LightGlue and FastSAM used to generate the binary masks required by FoundationPose.
+- Sequential registration used to control memory use during initialization.
+- Evaluation focused on representative outputs, runtime, memory behavior, and failure cases rather than a full benchmark release.
 
 ## Installation
 
-This project is built on top of NVIDIA FoundationPose, so the environment setup closely follows the upstream installation steps.
+This project builds on top of NVIDIA FoundationPose, so setup closely follows the upstream environment requirements.
 
 ```bash
 git clone https://github.com/Ganesh8888/FoundationFastGluePose.git
@@ -54,73 +47,12 @@ cd LightGlue
 python -m pip install -e .
 ```
 
-### Pretrained Models
-
 - Download the FoundationPose network weights from [this folder](https://drive.google.com/drive/folders/1DFezOAD0oD1BblsXVxqDsl8fj0qzB82i?usp=sharing) and place them under `weights/`.
 - Download or provide the FastSAM weights referenced by `--fastsam_weights`.
 
-## Method Overview
-
-The system is organized into four stages:
-
-1. Match object reference imagery against the scene using DISK + LightGlue, then use the resulting bounding boxes to guide FastSAM mask generation.
-2. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
-3. Track all initialized objects across later frames through lower-cost temporal refinement.
-4. Keep the full pipeline practical through sequential registration, reduced internal resolution, and explicit memory cleanup.
-
-This sequential-registration then multi-object-tracking design is the central systems idea of the thesis. It is what makes the pipeline executable under the fixed 12 GB VRAM constraint while preserving multi-object support.
-
-## Results And Demo
-
-### Visual Results
-
-![blue_klt + big_klt results](assets/blue_klt_big_klt.gif)
-
-- Hosted demo page with embedded MP4s: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/)
-- TITAN XP demo video: [MP4](assets/titan_xp_4x.mp4)
-- RTX 4090 high-resolution demo video: [MP4](assets/realstream_4090_high_res.mp4)
-
-### Qualitative Summary
-
-| Hardware | Scenario | Observation |
-| --- | --- | --- |
-| TITAN XP 12 GB | Multi-object tracking demo | Confirms the pipeline can run within an approximately 11.1 to 11.3 GB peak memory budget; video is shown sped up 4x to compensate for slower tracking. |
-| RTX 4090 | High-resolution realtime demo | Shows the same pipeline running more comfortably at higher throughput and resolution. |
-
-This repository presents the pipeline design, representative qualitative outputs, runtime and memory analysis, and explicit failure cases rather than a complete dataset-level benchmark release.
-
-## Evaluation Summary
-
-The thesis uses BOP-style evaluation, qualitative visualization, and practical systems measurements to validate the pipeline formulation.
-
-### Memory And Runtime
-
-The thesis reports the following practical systems measurements:
-
-| Stage | Peak memory | Runtime | Remarks |
-| --- | --- | --- | --- |
-| Pose registration on frame 0 | ~5.3 GB | ~7.77 to 8.34 s | One-time per object |
-| Tracking per frame | ~0.6 GB | ~0.62 s/frame | Recurrent stage |
-| Total device-level peak | ~11.1 to 11.3 GB | --- | Motivates sequential registration |
-
-The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.32 s` on DoPose. Together, these measurements explain why the project emphasizes sequential pose registration followed by lower-cost tracking.
-
-## Repository Layout
-
-| Path | Purpose |
-| --- | --- |
-| `multi_object_pipeline.py` | Offline pipeline for segmentation, initialization, and tracking on demo frames or datasets. |
-| `realstream.py` | Realtime pipeline using a RealSense stream. |
-| `estimater.py` | FoundationPose wrapper and visualization helpers. |
-| `datareader.py` | Dataset and RealSense stream readers. |
-| `demo_data/` | Example meshes, RGB-D frames, reference images, and masks. |
-| `assets/` | README media such as the pipeline figure, GIFs, and downloadable MP4s. |
-| `docs/` | GitHub Pages site with videos, overview, and reproducibility notes. |
-| `learning/`, `bundlesdf/`, `mycpp/` | Supporting training, CUDA/C++ extensions, and related project components. |
-
 ## Quickstart
 
-### Offline Pipeline
+Offline pipeline:
 
 ```bash
 python multi_object_pipeline.py \
@@ -130,7 +62,7 @@ python multi_object_pipeline.py \
   --debug_dir ./debug
 ```
 
-### Realtime Pipeline
+Realtime pipeline:
 
 ```bash
 python realstream.py \
@@ -141,61 +73,45 @@ python realstream.py \
   --draw_fps_text 0
 ```
 
-## Configuration Notes
+Both main scripts define an `OBJECT_CONFIGS` dictionary near the top. Update it to point to your object meshes, reference images, and scene directories.
 
-- Both main scripts define an `OBJECT_CONFIGS` dictionary near the top. Update it to point to your object meshes, reference images, and scene directories.
-- `multi_object_pipeline.py` expects RGB-D data under the configured `scene_dir` and uses a sample frame for initialization.
-- `realstream.py` uses `RealSenseStreamReader` for live capture and can be adapted for prerecorded streams.
-- Visualizations are written under `--debug_dir/track_vis` when debugging is enabled.
+## Method
 
-Example object entry:
+The system is organized into four steps:
 
-```python
-OBJECT_CONFIGS = {
-    "blue_klt": {
-        "mesh_path": f"{code_dir}/demo_data/kisten/mesh/blue_klt.ply",
-        "ref_img": f"{code_dir}/demo_data/kisten/data_glue/blue_klt.png",
-        "scene_dir": f"{code_dir}/demo_data/kisten",
-        "est_refine": 5,
-        "imgsz": 640,
-        "color": (0, 255, 0),
-        "obj_id": 4,
-    }
-}
-```
+1. Match object reference imagery against the scene using DISK + LightGlue, then use the resulting bounding boxes to guide FastSAM.
+2. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
+3. Track all initialized objects across later frames through lower-cost temporal refinement.
+4. Keep the full pipeline practical through sequential registration, reduced internal resolution, and explicit memory cleanup.
 
-## Memory-Constrained Deployment
+In the thesis configuration, LightGlue + DISK + FastSAM operate at `640` resolution while FoundationPose uses `480`.
 
-The repository was designed with limited VRAM in mind. The thesis specifically adopts the following practical choices:
+## Results
 
-- Keep the default execution order: feature matching and segmentation, then sequential pose initialization, then tracking.
-- Use `640` resolution for LightGlue + DISK + FastSAM and `480` for FoundationPose to preserve a workable trade-off between memory, runtime, and accuracy.
-- Reduce refinement iterations with `--est_refine_iter` and `--track_refine_iter` if needed.
-- Clear CUDA memory between major stages and delete intermediate objects when they are no longer needed.
-- Use the saved debug outputs to inspect failures before increasing model complexity.
+![blue_klt + big_klt results](assets/blue_klt_big_klt.gif)
+
+- Hosted demo page with embedded MP4s: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/)
+- TITAN XP demo video: [MP4](assets/titan_xp_4x.mp4)
+- RTX 4090 high-resolution demo video: [MP4](assets/realstream_4090_high_res.mp4)
+
+Representative runtime and memory measurements reported in the thesis:
+
+| Stage | Peak memory | Runtime |
+| --- | --- | --- |
+| Pose registration on frame 0 | ~5.3 GB | ~7.77 to 8.34 s per object |
+| Tracking per frame | ~0.6 GB | ~0.62 s/frame |
+| Total device-level peak | ~11.1 to 11.3 GB | constrained by 12 GB budget |
+
+The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.32 s` on DoPose.
 
 ## Limitations
 
-- The pipeline depends on the quality of feature matching and generated masks, so weak correspondences or degraded segmentation can hurt initialization.
-- Runtime and stability still depend heavily on GPU memory and CUDA-compatible dependencies.
+- The pipeline depends on feature-matching quality and generated-mask quality, so ambiguous correspondences can propagate into later stages.
+- Runtime and deployment complexity are still shaped by CUDA, PyTorch3D, and FoundationPose environment requirements.
 - Failure cases highlighted in the thesis include temporal discontinuities, cluttered environments with competing features, and scenes with multiple objects from the same class.
-- Configuration is still code-driven through `OBJECT_CONFIGS`, which is flexible but less user-friendly than a dedicated config file or CLI schema.
-- The current formulation assumes at most one reliably tracked instance per class, which limits robustness in true multi-instance scenes.
-
-## Recommended Thesis Companion Material
-
-To present this work most effectively, pair the repository with:
-
-- A thesis PDF or technical report.
-- A short slide deck or poster.
-- A small benchmark table with hardware, resolution, object count, and runtime.
-- A short limitations and future-work summary.
-
-The repository and the demo site are strongest when they point to those materials as the authoritative academic reference.
+- The current formulation effectively assumes at most one reliably tracked instance per class, which limits robustness in true multi-instance scenes.
 
 ## Future Work
-
-The thesis identifies several natural next steps:
 
 - Scale the study to additional pose-estimation methods for broader comparison.
 - Extend the pipeline to handle multiple objects from the same class more robustly.
@@ -247,10 +163,3 @@ If you use this project, please cite both this repository and the upstream resea
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE).
-
-## Acknowledgments
-
-- [NVIDIA FoundationPose](https://github.com/NVlabs/FoundationPose)
-- [FastSAM](https://github.com/CASIA-IVA-Lab/FastSAM)
-- [LightGlue](https://github.com/cvg/LightGlue)
-- The open-source computer vision community
