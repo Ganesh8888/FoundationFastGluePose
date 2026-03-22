@@ -5,3 +5,4 @@
 *.onnx filter=lfs diff=lfs merge=lfs -text
 *.bin filter=lfs diff=lfs merge=lfs -text
 * text=auto eol=lf
+assets/*.mp4 filter=lfs diff=lfs merge=lfs -text
