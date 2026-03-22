@@ -28,7 +28,8 @@
       <div class="hero-copy">
         <p class="eyebrow">Project Showcase</p>
         <h2>Overview and Demo</h2>
-        <p>This page summarizes the thesis work behind the project: the industrial motivation, the modular pipeline design, the representative results, and the practical choices that made the system executable under constrained GPU memory.</p>
+        <p>This page presents the thesis project "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots" by Karpaga Ganesh Venkata Krishnan. It focuses on a practical multi-object 6D pose pipeline for industrial scenes, where unseen objects, clutter, and limited compute make direct deployment difficult.</p>
+        <p>The showcase highlights the system design, representative outputs, and the engineering decisions that made the pipeline executable under constrained GPU memory while still supporting multi-object pose initialization and tracking.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/Ganesh8888/FoundationFastGluePose" target="_blank" rel="noopener">View Repository</a>
           <a class="button secondary" href="#results">Watch Demos</a>
@@ -38,6 +39,10 @@
         <div class="stat-card">
           <span class="stat-label">Task</span>
           <strong>Multi-object 6D pose estimation</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Author</span>
+          <strong>Karpaga Ganesh Venkata Krishnan</strong>
         </div>
         <div class="stat-card">
           <span class="stat-label">Core stack</span>
@@ -52,7 +57,8 @@
 
     <section id="overview" class="section">
       <h2>Overview</h2>
-      <p>This project turns strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation and tracking of unseen objects in industrial robotic settings. The system extends FoundationPose, which requires an externally provided positional binary mask, by adding object identification and lightweight mask generation so the full pipeline can operate in more practical deployment scenarios.</p>
+      <p>This project turns strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation and tracking of unseen objects in industrial robotic settings. The system extends FoundationPose, which requires an externally provided positional binary mask, by adding feature-based object identification and prompt-driven segmentation so the full pipeline can operate in more practical deployment scenarios.</p>
+      <p>The overall goal is not just accuracy in isolation, but a formulation that remains modular, inspectable, and deployable under realistic resource limits. That is why the pipeline is structured around controlled initialization, explicit memory management, and a clear separation between heavy pose registration and lighter temporal tracking.</p>
       <div class="info-grid">
         <article class="info-card">
           <h3>Problem</h3>
@@ -80,7 +86,7 @@
         <article class="step-card">
           <span class="step-index">01</span>
           <h3>Object identification</h3>
-          <p>DISK + LightGlue localize objects by matching reference imagery against the scene, and the resulting bounding boxes are used to guide FastSAM mask generation.</p>
+          <p>DISK + LightGlue localize objects by matching reference imagery against the scene, producing the prompts needed for downstream pose initialization.</p>
         </article>
         <article class="step-card">
           <span class="step-index">02</span>
@@ -200,7 +206,7 @@
               <td>~7.8 to 8.3 s per object</td>
             </tr>
             <tr>
-              <td>Mask generation on frame 0</td>
+              <td>Initialization support on frame 0</td>
               <td>Included in initialization</td>
               <td>~1.17 s on MR6D, ~1.32 s on DoPose</td>
             </tr>
