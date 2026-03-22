@@ -1,10 +1,10 @@
-# FoundationFastGluePose
+# Efficient Multi-Object 6D Pose Estimation and Tracking
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
-FoundationFastGluePose is the implementation companion to the thesis "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It combines DISK + LightGlue for object identification, FastSAM for mask generation, and NVIDIA FoundationPose for 6D pose estimation and tracking. The project is centered on unseen-object handling and constrained deployment, with a formulation that stays within a 12 GB TITAN XP budget and is also demonstrated on an RTX 4090.
+`FoundationFastGluePose` is the repository implementation companion to the thesis "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It combines DISK + LightGlue for object identification, FastSAM for mask generation, and NVIDIA FoundationPose for 6D pose estimation and tracking. The project is centered on unseen-object handling and constrained deployment, with a formulation that stays within a 12 GB TITAN XP budget and is also demonstrated on an RTX 4090.
 
 [Live Demo Site](https://Ganesh8888.github.io/FoundationFastGluePose/)
 
