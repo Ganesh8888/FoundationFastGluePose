@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>FoundationFastGluePose — Demo Videos</title>
+  <title>FoundationFastGluePose - Demo Videos</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="site-brand">
       <h1>FoundationFastGluePose</h1>
-      <p class="tagline">Multi-object 6D pose estimation — demo &amp; examples</p>
+      <p class="tagline">Multi-object 6D pose estimation - demo &amp; examples</p>
     </div>
     <nav class="site-nav">
       <a href="#overview">Overview</a>
@@ -25,27 +25,39 @@
   <main>
     <div class="grid">
       <article class="card">
-        <h3>TITAN&nbsp;XP (sped up 4×)</h3>
+        <h3>TITAN&nbsp;XP (sped up 4x)</h3>
         <div class="video-wrap">
-          <video controls poster="/assets/titan_xp_4x_thumbnail.png">
-            <source src="/assets/titan_xp_4x.mp4" type="video/mp4">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster="assets/titan_xp_4x_thumbnail.png"
+            src="assets/titan_xp_4x.mp4"
+          >
+            <source src="assets/titan_xp_4x.mp4" type="video/mp4" />
             Your browser does not support the video tag.
           </video>
         </div>
-        <p>Note: the clip is sped up 4× to compensate for slower tracking on TITAN&nbsp;XP.</p>
-        <p><a class="link" href="/assets/titan_xp_4x.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
+        <p>Note: the clip is sped up 4x to compensate for slower tracking on TITAN&nbsp;XP.</p>
+        <p><a class="link" href="assets/titan_xp_4x.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
       </article>
 
       <article class="card">
-        <h3>RTX 4090 — high resolution</h3>
+        <h3>RTX 4090 - high resolution</h3>
         <div class="video-wrap">
-          <video controls poster="/assets/realstream_4090_high_res_thumbnail.png">
-            <source src="/assets/realstream_4090_high_res.mp4" type="video/mp4">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster="assets/realstream_4090_high_res_thumbnail.png"
+            src="assets/realstream_4090_high_res.mp4"
+          >
+            <source src="assets/realstream_4090_high_res.mp4" type="video/mp4" />
             Your browser does not support the video tag.
           </video>
         </div>
         <p>Shows promising inference speed on an RTX 4090.</p>
-        <p><a class="link" href="/assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
+        <p><a class="link" href="assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
       </article>
     </div>
 
@@ -75,7 +87,7 @@ python -m pip install --quiet --no-index --no-cache-dir pytorch3d -f https://dl.
   --debug 1 \
   --debug_dir ./debug
       </code></pre>
-      <p>Run realtime demo using a RealSense: </p>
+      <p>Run realtime demo using a RealSense:</p>
       <pre><code>python realstream.py \
   --fastsam_weights ./weights/FastSAM-x.pt \
   --imgsz 640 \
@@ -86,8 +98,24 @@ python -m pip install --quiet --no-index --no-cache-dir pytorch3d -f https://dl.
     </section>
 
     <footer>
-      <p>Back to <a href="https://github.com/Ganesh8888/FoundationFastGluePose">repository</a> — enable Pages from Settings → Pages → Source: <code>main</code> / <code>/docs</code>.</p>
+      <p>Back to <a href="https://github.com/Ganesh8888/FoundationFastGluePose">repository</a> - enable Pages from Settings -> Pages -> Source: <code>main</code> / <code>/docs</code>.</p>
     </footer>
   </main>
+
+  <script>
+    for (const video of document.querySelectorAll("video")) {
+      video.addEventListener("error", () => {
+        const article = video.closest(".card");
+        if (!article || article.querySelector(".video-error")) {
+          return;
+        }
+
+        const note = document.createElement("p");
+        note.className = "video-error";
+        note.textContent = "This hosted video could not be played inline by the browser. Use the MP4 link below.";
+        video.insertAdjacentElement("afterend", note);
+      });
+    }
+  </script>
 </body>
 </html>
