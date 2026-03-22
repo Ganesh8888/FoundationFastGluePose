@@ -79,7 +79,7 @@
       <div class="step-grid">
         <article class="step-card">
           <span class="step-index">01</span>
-          <h3>Segmentation</h3>
+          <h3>Object identification</h3>
           <p>DISK + LightGlue localize objects by matching reference imagery against the scene without requiring object-specific retraining.</p>
         </article>
         <article class="step-card">
@@ -112,7 +112,7 @@
 
     <section id="results" class="section">
       <h2>Results</h2>
-      <p>The thesis evaluates the pipeline both qualitatively and quantitatively. The videos below show the system behavior on different hardware profiles, while the tables summarize the benchmark numbers reported in the thesis itself.</p>
+      <p>The thesis evaluates the pipeline both qualitatively and quantitatively, but this page should be read primarily as a presentation of the pipeline formulation and representative outputs rather than as a full dataset-level benchmark release.</p>
 
       <div class="media-highlight">
         <img src="assets/blue_klt_big_klt.gif" alt="Animated qualitative result for blue_klt and big_klt tracking" />
@@ -146,6 +146,18 @@
           <p>This clip shows the same overall system in a more comfortable hardware setting, allowing a clearer realtime-style demonstration at higher throughput.</p>
           <p><a class="link" href="assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
         </article>
+
+        <article class="card">
+          <h3>RTX 4090 five-object demo</h3>
+          <div class="video-wrap">
+            <video controls playsinline preload="metadata" src="assets/realstream_4090_5_objects.mp4">
+              <source src="assets/realstream_4090_5_objects.mp4" type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+          <p>This qualitative example highlights multi-object pose estimation and tracking behavior in a denser scene configuration.</p>
+          <p><a class="link" href="assets/realstream_4090_5_objects.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
+        </article>
       </div>
 
       <div class="table-wrap">
@@ -176,99 +188,6 @@
         <table>
           <thead>
             <tr>
-              <th>Scene</th>
-              <th>Description</th>
-              <th>Average Recall</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>S1 - MR6D</td>
-              <td>Similar-feature containers</td>
-              <td>0.757</td>
-            </tr>
-            <tr>
-              <td>S2 - MR6D</td>
-              <td>Mixed geometry objects</td>
-              <td>0.459</td>
-            </tr>
-            <tr>
-              <td>S3 - DoPose</td>
-              <td>Structured tabletop</td>
-              <td>0.387</td>
-            </tr>
-            <tr>
-              <td>S4 - DoPose</td>
-              <td>Cluttered bin-picking</td>
-              <td>0.330</td>
-            </tr>
-            <tr>
-              <td>Overall</td>
-              <td>Mean across reported scenes</td>
-              <td>0.483</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Metric</th>
-              <th>Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>AR(VSD)</td>
-              <td>0.502</td>
-            </tr>
-            <tr>
-              <td>AR(MSSD)</td>
-              <td>0.508</td>
-            </tr>
-            <tr>
-              <td>AR(MSPD)</td>
-              <td>0.439</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Mask study</th>
-              <th>MSSD gap</th>
-              <th>MSPD gap</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Blue KLT</td>
-              <td>+0.20 mm</td>
-              <td>+0.28 px</td>
-            </tr>
-            <tr>
-              <td>Big KLT</td>
-              <td>+0.39 mm</td>
-              <td>+0.52 px</td>
-            </tr>
-            <tr>
-              <td>Mean gap</td>
-              <td>+0.30 mm</td>
-              <td>+0.40 px</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
               <th>Stage</th>
               <th>Peak memory</th>
               <th>Runtime</th>
@@ -281,7 +200,7 @@
               <td>~7.8 to 8.3 s per object</td>
             </tr>
             <tr>
-              <td>Segmentation on frame 0</td>
+              <td>Mask generation on frame 0</td>
               <td>Included in initialization</td>
               <td>~1.17 s on MR6D, ~1.32 s on DoPose</td>
             </tr>

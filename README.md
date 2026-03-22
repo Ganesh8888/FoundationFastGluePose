@@ -42,36 +42,7 @@ This sequential-registration then multi-object-tracking design is the central sy
 
 ## Evaluation Summary
 
-The thesis evaluates the pipeline with standard BOP metrics, a mask-quality ablation, and practical systems measurements.
-
-### BOP Average Recall
-
-Across four representative scenes drawn from MR6D and DoPose, the thesis reports an average recall of `0.483`, with per-metric averages of:
-
-- `AR(VSD) = 0.502`
-- `AR(MSSD) = 0.508`
-- `AR(MSPD) = 0.439`
-
-Scene-level BOP19 values reported in the thesis:
-
-| Scene | Description | AR |
-| --- | --- | --- |
-| S1 - MR6D | Similar-feature containers | 0.757 |
-| S2 - MR6D | Mixed geometry objects | 0.459 |
-| S3 - DoPose | Structured tabletop | 0.387 |
-| S4 - DoPose | Cluttered bin-picking | 0.330 |
-
-### Generated Mask Versus Ground-Truth Mask
-
-The thesis also compares generated masks against ground-truth masks for two objects:
-
-| Object | Diameter (mm) | MSSD gap | MSPD gap |
-| --- | --- | --- | --- |
-| Blue KLT | 735.2 | +0.20 mm | +0.28 px |
-| Big KLT | 537.8 | +0.39 mm | +0.52 px |
-| Mean gap | --- | +0.30 mm | +0.40 px |
-
-These numbers support the thesis claim that geometric discrepancies introduced by FastSAM + LightGlue masks do not significantly affect downstream pose estimation accuracy.
+The thesis uses BOP-style evaluation, qualitative visualization, and practical systems measurements to validate the pipeline formulation. The public repository should be read as a presentation of the pipeline design and its representative behavior, not as a complete dataset-level benchmark release.
 
 ### Memory And Runtime
 
@@ -102,7 +73,7 @@ The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.3
 | TITAN XP 12 GB | Multi-object tracking demo | Confirms the pipeline can run within an approximately 11.1 to 11.3 GB peak memory budget; video is shown sped up 4x to compensate for slower tracking. |
 | RTX 4090 | High-resolution realtime demo | Shows the same pipeline running more comfortably at higher throughput and resolution. |
 
-This repository now reflects the evaluation framing used in the thesis: BOP-style accuracy, generated-mask integrity, memory analysis, runtime analysis, and explicit failure cases.
+This repository now reflects the evaluation framing used in the thesis: pipeline formulation, representative qualitative outputs, runtime and memory analysis, and explicit failure cases.
 
 ## Repository Layout
 
