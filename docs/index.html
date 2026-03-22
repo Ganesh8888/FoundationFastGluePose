@@ -71,31 +71,31 @@
 
     <section id="method" class="section">
       <h2>Method</h2>
-      <p>The system combines feature extraction and matching, mask generation, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
+      <p>The system combines feature extraction and matching, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
       <figure class="figure">
         <img src="assets/pipeline_overview.png" alt="Pipeline overview diagram for FoundationFastGluePose" />
-        <figcaption>The pipeline separates object identification, mask generation, registration, and tracking so that FoundationPose can be used under constrained memory conditions.</figcaption>
+        <figcaption>The pipeline separates object identification, registration, and tracking so that FoundationPose can be used under constrained memory conditions.</figcaption>
       </figure>
       <div class="step-grid">
         <article class="step-card">
           <span class="step-index">01</span>
           <h3>Object identification</h3>
-          <p>DISK + LightGlue localize objects by matching reference imagery against the scene without requiring object-specific retraining.</p>
+          <p>DISK + LightGlue localize objects by matching reference imagery against the scene, and the resulting bounding boxes are used to guide FastSAM mask generation.</p>
         </article>
         <article class="step-card">
           <span class="step-index">02</span>
-          <h3>Mask generation</h3>
-          <p>The matched bounding boxes are used as prompts for FastSAM, which generates the positional binary masks required by FoundationPose.</p>
-        </article>
-        <article class="step-card">
-          <span class="step-index">03</span>
           <h3>Sequential initialization</h3>
           <p>FoundationPose registers each object one at a time, reducing simultaneous memory pressure during the heaviest stage.</p>
         </article>
         <article class="step-card">
-          <span class="step-index">04</span>
+          <span class="step-index">03</span>
           <h3>Multi-object tracking</h3>
           <p>Once initialized, the active estimators continue pose tracking across later frames with much lower memory overhead.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-index">04</span>
+          <h3>Practical constraints</h3>
+          <p>The pipeline keeps registration sequential, uses a reduced FoundationPose resolution, and manages memory explicitly to stay within the available GPU budget.</p>
         </article>
       </div>
     </section>

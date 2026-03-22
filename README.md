@@ -63,10 +63,10 @@ python -m pip install -e .
 
 The system is organized into four stages:
 
-1. Match object reference imagery against the scene using DISK + LightGlue to localize candidate objects.
-2. Use the resulting bounding boxes as prompts for FastSAM to generate positional binary masks.
-3. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
-4. Track all initialized objects across later frames through lower-cost temporal refinement.
+1. Match object reference imagery against the scene using DISK + LightGlue, then use the resulting bounding boxes to guide FastSAM mask generation.
+2. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
+3. Track all initialized objects across later frames through lower-cost temporal refinement.
+4. Keep the full pipeline practical through sequential registration, reduced internal resolution, and explicit memory cleanup.
 
 This sequential-registration then multi-object-tracking design is the central systems idea of the thesis. It is what makes the pipeline executable under the fixed 12 GB VRAM constraint while preserving multi-object support.
 
