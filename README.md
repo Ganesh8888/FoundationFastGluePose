@@ -29,65 +29,6 @@ This work addresses the problem of multi-object 6D pose estimation and tracking 
 - Demo assets: videos, thumbnails, GIFs, and a hosted GitHub Pages site under `docs/`.
 - Hardware story: formulated around a constrained 12 GB TITAN XP budget and demonstrated on RTX 4090 as well.
 
-## Method Overview
-
-The thesis formulation organizes the system into four stages:
-
-1. Match object reference imagery against the scene using DISK + LightGlue to localize candidate objects.
-2. Use the resulting bounding boxes as prompts for FastSAM to generate positional binary masks.
-3. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
-4. Track all initialized objects across later frames through lower-cost temporal refinement.
-
-This sequential-registration then multi-object-tracking design is the central systems idea of the thesis. It is what makes the pipeline executable under the fixed 12 GB VRAM constraint while preserving multi-object support.
-
-## Evaluation Summary
-
-The thesis uses BOP-style evaluation, qualitative visualization, and practical systems measurements to validate the pipeline formulation. The public repository should be read as a presentation of the pipeline design and its representative behavior, not as a complete dataset-level benchmark release.
-
-### Memory And Runtime
-
-The thesis reports the following practical systems measurements:
-
-| Stage | Peak memory | Runtime | Remarks |
-| --- | --- | --- | --- |
-| Pose registration on frame 0 | ~5.3 GB | ~7.77 to 8.34 s | One-time per object |
-| Tracking per frame | ~0.6 GB | ~0.62 s/frame | Recurrent stage |
-| Total device-level peak | ~11.1 to 11.3 GB | --- | Motivates sequential registration |
-
-The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.32 s` on DoPose. Together, these measurements explain why the project emphasizes sequential pose registration followed by lower-cost tracking.
-
-## Results And Demo
-
-### Visual Results
-
-![blue_klt + big_klt results](assets/blue_klt_big_klt.gif)
-
-- Hosted demo page with embedded MP4s: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/)
-- TITAN XP demo video: [MP4](assets/titan_xp_4x.mp4)
-- RTX 4090 high-resolution demo video: [MP4](assets/realstream_4090_high_res.mp4)
-
-### Qualitative Benchmark Summary
-
-| Hardware | Scenario | Observation |
-| --- | --- | --- |
-| TITAN XP 12 GB | Multi-object tracking demo | Confirms the pipeline can run within an approximately 11.1 to 11.3 GB peak memory budget; video is shown sped up 4x to compensate for slower tracking. |
-| RTX 4090 | High-resolution realtime demo | Shows the same pipeline running more comfortably at higher throughput and resolution. |
-
-This repository now reflects the evaluation framing used in the thesis: pipeline formulation, representative qualitative outputs, runtime and memory analysis, and explicit failure cases.
-
-## Repository Layout
-
-| Path | Purpose |
-| --- | --- |
-| `multi_object_pipeline.py` | Offline pipeline for segmentation, initialization, and tracking on demo frames or datasets. |
-| `realstream.py` | Realtime pipeline using a RealSense stream. |
-| `estimater.py` | FoundationPose wrapper and visualization helpers. |
-| `datareader.py` | Dataset and RealSense stream readers. |
-| `demo_data/` | Example meshes, RGB-D frames, reference images, and masks. |
-| `assets/` | README media such as the pipeline figure, GIFs, and downloadable MP4s. |
-| `docs/` | GitHub Pages site with videos, overview, and reproducibility notes. |
-| `learning/`, `bundlesdf/`, `mycpp/` | Supporting training, CUDA/C++ extensions, and related project components. |
-
 ## Installation
 
 This project is built on top of NVIDIA FoundationPose, so the environment setup closely follows the upstream installation steps.
@@ -117,6 +58,65 @@ python -m pip install -e .
 
 - Download the FoundationPose network weights from [this folder](https://drive.google.com/drive/folders/1DFezOAD0oD1BblsXVxqDsl8fj0qzB82i?usp=sharing) and place them under `weights/`.
 - Download or provide the FastSAM weights referenced by `--fastsam_weights`.
+
+## Method Overview
+
+The system is organized into four stages:
+
+1. Match object reference imagery against the scene using DISK + LightGlue to localize candidate objects.
+2. Use the resulting bounding boxes as prompts for FastSAM to generate positional binary masks.
+3. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
+4. Track all initialized objects across later frames through lower-cost temporal refinement.
+
+This sequential-registration then multi-object-tracking design is the central systems idea of the thesis. It is what makes the pipeline executable under the fixed 12 GB VRAM constraint while preserving multi-object support.
+
+## Results And Demo
+
+### Visual Results
+
+![blue_klt + big_klt results](assets/blue_klt_big_klt.gif)
+
+- Hosted demo page with embedded MP4s: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/)
+- TITAN XP demo video: [MP4](assets/titan_xp_4x.mp4)
+- RTX 4090 high-resolution demo video: [MP4](assets/realstream_4090_high_res.mp4)
+
+### Qualitative Summary
+
+| Hardware | Scenario | Observation |
+| --- | --- | --- |
+| TITAN XP 12 GB | Multi-object tracking demo | Confirms the pipeline can run within an approximately 11.1 to 11.3 GB peak memory budget; video is shown sped up 4x to compensate for slower tracking. |
+| RTX 4090 | High-resolution realtime demo | Shows the same pipeline running more comfortably at higher throughput and resolution. |
+
+This repository presents the pipeline design, representative qualitative outputs, runtime and memory analysis, and explicit failure cases rather than a complete dataset-level benchmark release.
+
+## Evaluation Summary
+
+The thesis uses BOP-style evaluation, qualitative visualization, and practical systems measurements to validate the pipeline formulation.
+
+### Memory And Runtime
+
+The thesis reports the following practical systems measurements:
+
+| Stage | Peak memory | Runtime | Remarks |
+| --- | --- | --- | --- |
+| Pose registration on frame 0 | ~5.3 GB | ~7.77 to 8.34 s | One-time per object |
+| Tracking per frame | ~0.6 GB | ~0.62 s/frame | Recurrent stage |
+| Total device-level peak | ~11.1 to 11.3 GB | --- | Motivates sequential registration |
+
+The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.32 s` on DoPose. Together, these measurements explain why the project emphasizes sequential pose registration followed by lower-cost tracking.
+
+## Repository Layout
+
+| Path | Purpose |
+| --- | --- |
+| `multi_object_pipeline.py` | Offline pipeline for segmentation, initialization, and tracking on demo frames or datasets. |
+| `realstream.py` | Realtime pipeline using a RealSense stream. |
+| `estimater.py` | FoundationPose wrapper and visualization helpers. |
+| `datareader.py` | Dataset and RealSense stream readers. |
+| `demo_data/` | Example meshes, RGB-D frames, reference images, and masks. |
+| `assets/` | README media such as the pipeline figure, GIFs, and downloadable MP4s. |
+| `docs/` | GitHub Pages site with videos, overview, and reproducibility notes. |
+| `learning/`, `bundlesdf/`, `mycpp/` | Supporting training, CUDA/C++ extensions, and related project components. |
 
 ## Quickstart
 

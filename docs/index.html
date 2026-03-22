@@ -11,7 +11,7 @@
     <div class="site-brand">
       <p class="eyebrow">Master Thesis Project</p>
       <h1>FoundationFastGluePose</h1>
-      <p class="tagline">A thesis-driven pipeline for multi-object pose estimation and tracking of unseen objects in industrial scenes, built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
+      <p class="tagline">A modular pipeline for multi-object pose estimation and tracking of unseen objects in industrial scenes, built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
     </div>
     <nav class="site-nav">
       <a href="#overview">Overview</a>
@@ -52,7 +52,7 @@
 
     <section id="overview" class="section">
       <h2>Overview</h2>
-      <p>FoundationFastGluePose is a thesis-driven attempt to turn strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation and tracking of unseen objects in industrial robotic settings. The system extends FoundationPose, which requires an externally provided positional binary mask, by adding object identification and lightweight mask generation so the full pipeline can operate in more practical deployment scenarios.</p>
+      <p>FoundationFastGluePose turns strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation and tracking of unseen objects in industrial robotic settings. The system extends FoundationPose, which requires an externally provided positional binary mask, by adding object identification and lightweight mask generation so the full pipeline can operate in more practical deployment scenarios.</p>
       <div class="info-grid">
         <article class="info-card">
           <h3>Problem</h3>
@@ -71,7 +71,7 @@
 
     <section id="method" class="section">
       <h2>Method</h2>
-      <p>The system combines feature extraction and matching, segmentation, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
+      <p>The system combines feature extraction and matching, mask generation, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
       <figure class="figure">
         <img src="assets/pipeline_overview.png" alt="Pipeline overview diagram for FoundationFastGluePose" />
         <figcaption>The pipeline separates object identification, mask generation, registration, and tracking so that FoundationPose can be used under constrained memory conditions.</figcaption>
@@ -118,7 +118,7 @@
         <img src="assets/blue_klt_big_klt.gif" alt="Animated qualitative result for blue_klt and big_klt tracking" />
         <div>
           <h3>Offline qualitative output</h3>
-          <p>The offline pipeline saves per-frame visualizations under the debug directory and can be used to inspect initialization quality, tracking stability, and scene-level behavior frame by frame.</p>
+          <p>The offline pipeline saves per-frame visualizations under the debug directory and can be used to inspect initialization quality, pose alignment, and tracking stability frame by frame.</p>
         </div>
       </div>
 
@@ -179,7 +179,7 @@
               <td>RTX 4090</td>
               <td>High-resolution realtime demo</td>
               <td>Demonstrates the same pipeline under a stronger hardware budget.</td>
-          </tr>
+            </tr>
           </tbody>
         </table>
       </div>
