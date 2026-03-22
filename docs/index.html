@@ -11,7 +11,7 @@
     <div class="site-brand">
       <p class="eyebrow">Master Thesis Project</p>
       <h1>FoundationFastGluePose</h1>
-      <p class="tagline">A modular multi-object 6D pose estimation pipeline built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
+      <p class="tagline">Efficient multi-object pose estimation and tracking for real-time industrial robots, built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
     </div>
     <nav class="site-nav">
       <a href="#overview">Overview</a>
@@ -28,7 +28,7 @@
       <div class="hero-copy">
         <p class="eyebrow">Project Showcase</p>
         <h2>Presenting the system, not just the code</h2>
-        <p>This page summarizes the thesis work behind FoundationFastGluePose: the problem setting, the system design, the qualitative results, and the practical choices that made the pipeline run in constrained and high-end GPU settings.</p>
+        <p>This page summarizes the thesis work behind FoundationFastGluePose: the industrial motivation, the system design, the evaluation results, and the practical choices that made the pipeline run in both constrained and high-end GPU settings.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/Ganesh8888/FoundationFastGluePose" target="_blank" rel="noopener">View Repository</a>
           <a class="button secondary" href="#results">Watch Demos</a>
@@ -45,22 +45,22 @@
         </div>
         <div class="stat-card">
           <span class="stat-label">Focus</span>
-          <strong>Practical deployment under memory constraints</strong>
+          <strong>Industrial deployment under memory constraints</strong>
         </div>
       </div>
     </section>
 
     <section id="overview" class="section">
       <h2>Overview</h2>
-      <p>FoundationFastGluePose is a thesis-driven attempt to turn strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation. The pipeline segments objects, matches them against object-specific references, initializes per-object pose with FoundationPose, and then tracks multiple objects through the scene.</p>
+      <p>FoundationFastGluePose is a thesis-driven attempt to turn strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation in industrial robotic settings. The pipeline segments objects, matches them against object-specific references, initializes per-object pose with FoundationPose, and then tracks multiple objects through the scene.</p>
       <div class="info-grid">
         <article class="info-card">
           <h3>Problem</h3>
-          <p>Estimating and tracking 6D object pose in cluttered scenes becomes harder when several objects must be initialized reliably and GPU memory is limited.</p>
+          <p>Estimating and tracking 6D object pose in cluttered industrial scenes becomes harder when several objects must be initialized reliably, some are novel at inference time, and GPU memory is limited.</p>
         </article>
         <article class="info-card">
           <h3>Thesis angle</h3>
-          <p>The contribution is system-level: combining strong models into a modular, memory-aware pipeline that remains practical on hardware such as a TITAN XP with 12 GB VRAM.</p>
+          <p>The contribution is system-level: combining strong models into a modular, memory-aware pipeline that remains practical on hardware such as a TITAN XP with 12 GB VRAM while still targeting realtime robotics use cases.</p>
         </article>
         <article class="info-card">
           <h3>Execution modes</h3>
@@ -106,13 +106,13 @@
         <li>A modular integration of FastSAM, DISK + LightGlue, and FoundationPose for multi-object 6D pose estimation.</li>
         <li>A memory-aware execution order tailored to practical deployment rather than only ideal hardware.</li>
         <li>Support for both offline dataset evaluation and live RealSense streaming.</li>
-        <li>Visual debugging outputs and demo assets intended to make the pipeline easier to inspect and present.</li>
+        <li>Evaluation through BOP metrics, generated-mask integrity analysis, and runtime or memory profiling.</li>
       </ul>
     </section>
 
     <section id="results" class="section">
       <h2>Results</h2>
-      <p>The repository emphasizes qualitative evaluation and demonstrable system behavior. The videos below show the pipeline running on different hardware profiles, while the GIF illustrates a representative tracking output from the offline pipeline.</p>
+      <p>The thesis evaluates the pipeline both qualitatively and quantitatively. The videos below show the system behavior on different hardware profiles, while the tables summarize the benchmark numbers reported in the thesis presentation.</p>
 
       <div class="media-highlight">
         <img src="assets/blue_klt_big_klt.gif" alt="Animated qualitative result for blue_klt and big_klt tracking" />
@@ -171,6 +171,128 @@
           </tbody>
         </table>
       </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Scene</th>
+              <th>Description</th>
+              <th>Average Recall</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>S1 - MR6D</td>
+              <td>Similar-feature containers</td>
+              <td>0.757</td>
+            </tr>
+            <tr>
+              <td>S2 - MR6D</td>
+              <td>Mixed geometry objects</td>
+              <td>0.459</td>
+            </tr>
+            <tr>
+              <td>S3 - DoPose</td>
+              <td>Structured tabletop</td>
+              <td>0.387</td>
+            </tr>
+            <tr>
+              <td>S4 - DoPose</td>
+              <td>Cluttered bin-picking</td>
+              <td>0.330</td>
+            </tr>
+            <tr>
+              <td>Overall</td>
+              <td>Mean across reported scenes</td>
+              <td>0.483</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>AR(VSD)</td>
+              <td>0.502</td>
+            </tr>
+            <tr>
+              <td>AR(MSSD)</td>
+              <td>0.508</td>
+            </tr>
+            <tr>
+              <td>AR(MSPD)</td>
+              <td>0.439</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mask study</th>
+              <th>MSSD gap</th>
+              <th>MSPD gap</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Blue KLT</td>
+              <td>+0.20 mm</td>
+              <td>+0.28 px</td>
+            </tr>
+            <tr>
+              <td>Big KLT</td>
+              <td>+0.39 mm</td>
+              <td>+0.52 px</td>
+            </tr>
+            <tr>
+              <td>Mean gap</td>
+              <td>+0.30 mm</td>
+              <td>+0.40 px</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Peak memory</th>
+              <th>Runtime</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Pose registration on frame 0</td>
+              <td>~5.3 GB</td>
+              <td>~7.8 to 8.3 s per object</td>
+            </tr>
+            <tr>
+              <td>Tracking per frame</td>
+              <td>~0.6 GB</td>
+              <td>~0.62 s/frame</td>
+            </tr>
+            <tr>
+              <td>Total device-level peak</td>
+              <td>~11.1 to 11.3 GB</td>
+              <td>Motivates sequential registration</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section id="reproducibility" class="section">
@@ -203,14 +325,14 @@
       <ul class="feature-list">
         <li>The pipeline depends strongly on segmentation quality and on having suitable reference imagery for robust matching.</li>
         <li>Runtime and deployment complexity are still shaped by CUDA, PyTorch3D, and FoundationPose environment requirements.</li>
-        <li>The current presentation is strongest on qualitative results; a standardized benchmark table would further strengthen the thesis case.</li>
+        <li>Failure cases highlighted in the thesis include cluttered environments, temporally inconsistent frames, and scenes containing multiple objects from the same class.</li>
         <li>Configuration is currently code-driven through Python dictionaries rather than a formal experiment configuration layer.</li>
       </ul>
     </section>
 
     <section class="section">
-      <h2>How To Present This Work</h2>
-      <p>For thesis presentation, this project works best as a three-part package: the repository for reproducibility, this GitHub Pages site for visual storytelling, and a thesis PDF or slide deck for the formal academic narrative. If you add a report PDF later, link it here and in the repository root.</p>
+      <h2>Future Work</h2>
+      <p>The thesis identifies three direct next steps: broader scaling studies against other pose-estimation methods, stronger handling of multiple same-class objects, and reduced dependence on fixed CAD models.</p>
     </section>
 
     <section id="citation" class="section">
