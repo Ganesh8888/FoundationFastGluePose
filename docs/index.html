@@ -11,7 +11,7 @@
     <div class="site-brand">
       <p class="eyebrow">Master Thesis Project</p>
       <h1>FoundationFastGluePose</h1>
-      <p class="tagline">Efficient multi-object pose estimation and tracking for real-time industrial robots, built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
+      <p class="tagline">A thesis-driven pipeline for multi-object pose estimation and tracking of unseen objects in industrial scenes, built around FastSAM, DISK + LightGlue, and FoundationPose.</p>
     </div>
     <nav class="site-nav">
       <a href="#overview">Overview</a>
@@ -28,7 +28,7 @@
       <div class="hero-copy">
         <p class="eyebrow">Project Showcase</p>
         <h2>Presenting the system, not just the code</h2>
-        <p>This page summarizes the thesis work behind FoundationFastGluePose: the industrial motivation, the system design, the evaluation results, and the practical choices that made the pipeline run in both constrained and high-end GPU settings.</p>
+        <p>This page summarizes the thesis work behind FoundationFastGluePose: the industrial motivation, the modular pipeline design, the evaluation results, and the practical choices that made the system executable under constrained GPU memory.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://github.com/Ganesh8888/FoundationFastGluePose" target="_blank" rel="noopener">View Repository</a>
           <a class="button secondary" href="#results">Watch Demos</a>
@@ -45,22 +45,22 @@
         </div>
         <div class="stat-card">
           <span class="stat-label">Focus</span>
-          <strong>Industrial deployment under memory constraints</strong>
+          <strong>Unseen-object tracking under deployment constraints</strong>
         </div>
       </div>
     </section>
 
     <section id="overview" class="section">
       <h2>Overview</h2>
-      <p>FoundationFastGluePose is a thesis-driven attempt to turn strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation in industrial robotic settings. The pipeline segments objects, matches them against object-specific references, initializes per-object pose with FoundationPose, and then tracks multiple objects through the scene.</p>
+      <p>FoundationFastGluePose is a thesis-driven attempt to turn strong recent vision components into a usable end-to-end pipeline for multi-object pose estimation and tracking of unseen objects in industrial robotic settings. The system extends FoundationPose, which requires an externally provided positional binary mask, by adding object identification and lightweight mask generation so the full pipeline can operate in more practical deployment scenarios.</p>
       <div class="info-grid">
         <article class="info-card">
           <h3>Problem</h3>
-          <p>Estimating and tracking 6D object pose in cluttered industrial scenes becomes harder when several objects must be initialized reliably, some are novel at inference time, and GPU memory is limited.</p>
+          <p>Estimating and tracking 6D object pose in cluttered industrial scenes becomes harder when several objects are present, the objects are unseen during training, and the available compute budget is limited.</p>
         </article>
         <article class="info-card">
           <h3>Thesis angle</h3>
-          <p>The contribution is system-level: combining strong models into a modular, memory-aware pipeline that remains practical on hardware such as a TITAN XP with 12 GB VRAM while still targeting realtime robotics use cases.</p>
+          <p>The thesis contribution is system-level: combining multiple modules with different characteristics into a coordinated pipeline that remains executable on hardware such as a TITAN XP with 12 GB VRAM.</p>
         </article>
         <article class="info-card">
           <h3>Execution modes</h3>
@@ -71,21 +71,21 @@
 
     <section id="method" class="section">
       <h2>Method</h2>
-      <p>The system combines segmentation, local feature matching, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
+      <p>The system combines feature extraction and matching, segmentation, pose registration, and multi-object tracking in a staged execution model. The key design choice is to keep initialization expensive but controlled, then switch to lighter tracking once object poses are known.</p>
       <figure class="figure">
         <img src="assets/pipeline_overview.png" alt="Pipeline overview diagram for FoundationFastGluePose" />
-        <figcaption>The pipeline separates heavy initialization from lower-memory tracking to keep the system practical on constrained GPUs.</figcaption>
+        <figcaption>The pipeline separates object identification, mask generation, registration, and tracking so that FoundationPose can be used under constrained memory conditions.</figcaption>
       </figure>
       <div class="step-grid">
         <article class="step-card">
           <span class="step-index">01</span>
           <h3>Segmentation</h3>
-          <p>FastSAM proposes object masks on the initial frame, producing candidate regions for object-specific processing.</p>
+          <p>DISK + LightGlue localize objects by matching reference imagery against the scene without requiring object-specific retraining.</p>
         </article>
         <article class="step-card">
           <span class="step-index">02</span>
-          <h3>Matching</h3>
-          <p>DISK + LightGlue match reference images against segmented regions to associate objects robustly before pose initialization.</p>
+          <h3>Mask generation</h3>
+          <p>The matched bounding boxes are used as prompts for FastSAM, which generates the positional binary masks required by FoundationPose.</p>
         </article>
         <article class="step-card">
           <span class="step-index">03</span>
@@ -103,16 +103,16 @@
     <section class="section">
       <h2>Contributions</h2>
       <ul class="feature-list">
-        <li>A modular integration of FastSAM, DISK + LightGlue, and FoundationPose for multi-object 6D pose estimation.</li>
-        <li>A memory-aware execution order tailored to practical deployment rather than only ideal hardware.</li>
-        <li>Support for both offline dataset evaluation and live RealSense streaming.</li>
-        <li>Evaluation through BOP metrics, generated-mask integrity analysis, and runtime or memory profiling.</li>
+        <li>A lightweight multi-object pose-estimation and tracking pipeline designed for constrained industrial deployment.</li>
+        <li>An adaptation of FoundationPose from single-object processing to multi-object processing through explicit management of multiple object states.</li>
+        <li>A mask-generation stage using DISK + LightGlue and FastSAM so the system no longer depends on externally supplied binary masks.</li>
+        <li>A structured evaluation through BOP metrics, generated-mask integrity analysis, runtime profiling, memory analysis, and failure-case discussion.</li>
       </ul>
     </section>
 
     <section id="results" class="section">
       <h2>Results</h2>
-      <p>The thesis evaluates the pipeline both qualitatively and quantitatively. The videos below show the system behavior on different hardware profiles, while the tables summarize the benchmark numbers reported in the thesis presentation.</p>
+      <p>The thesis evaluates the pipeline both qualitatively and quantitatively. The videos below show the system behavior on different hardware profiles, while the tables summarize the benchmark numbers reported in the thesis itself.</p>
 
       <div class="media-highlight">
         <img src="assets/blue_klt_big_klt.gif" alt="Animated qualitative result for blue_klt and big_klt tracking" />
@@ -131,7 +131,7 @@
               Your browser does not support the video tag.
             </video>
           </div>
-          <p>This clip represents the constrained-hardware story of the thesis: the pipeline was designed to stay usable under a 12 GB TITAN XP setup.</p>
+          <p>This clip represents the constrained-hardware story of the thesis: the pipeline was designed to remain executable within a 12 GB TITAN XP setting through sequential registration.</p>
           <p><a class="link" href="assets/titan_xp_4x.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
         </article>
 
@@ -143,7 +143,7 @@
               Your browser does not support the video tag.
             </video>
           </div>
-          <p>This clip shows the same overall system in a more comfortable hardware setting, allowing higher-throughput and higher-resolution demonstration.</p>
+          <p>This clip shows the same overall system in a more comfortable hardware setting, allowing a clearer realtime-style demonstration at higher throughput.</p>
           <p><a class="link" href="assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
         </article>
       </div>
@@ -161,13 +161,13 @@
             <tr>
               <td>TITAN XP 12 GB</td>
               <td>Multi-object tracking demo</td>
-              <td>Demonstrates feasibility under limited VRAM with slower runtime.</td>
+              <td>Demonstrates feasibility under the 12 GB deployment constraint with slower runtime.</td>
             </tr>
             <tr>
               <td>RTX 4090</td>
               <td>High-resolution realtime demo</td>
               <td>Demonstrates the same pipeline under a stronger hardware budget.</td>
-            </tr>
+          </tr>
           </tbody>
         </table>
       </div>
@@ -281,6 +281,11 @@
               <td>~7.8 to 8.3 s per object</td>
             </tr>
             <tr>
+              <td>Segmentation on frame 0</td>
+              <td>Included in initialization</td>
+              <td>~1.17 s on MR6D, ~1.32 s on DoPose</td>
+            </tr>
+            <tr>
               <td>Tracking per frame</td>
               <td>~0.6 GB</td>
               <td>~0.62 s/frame</td>
@@ -297,7 +302,7 @@
 
     <section id="reproducibility" class="section">
       <h2>Reproducibility</h2>
-      <p>The repository includes two main entry points: one for offline processing and one for realtime streaming. Both require FastSAM weights, FoundationPose dependencies, and object-specific configuration entries.</p>
+      <p>The repository includes two main entry points: one for offline processing and one for realtime streaming. Both require FastSAM weights, FoundationPose dependencies, and object-specific configuration entries. In the thesis configuration, LightGlue + DISK + FastSAM operate at 640 resolution while FoundationPose uses 480 resolution to balance runtime, memory, and accuracy.</p>
       <div class="info-grid">
         <article class="info-card">
           <h3>Offline pipeline</h3>
@@ -323,16 +328,16 @@
     <section id="limitations" class="section">
       <h2>Limitations</h2>
       <ul class="feature-list">
-        <li>The pipeline depends strongly on segmentation quality and on having suitable reference imagery for robust matching.</li>
+        <li>The pipeline depends strongly on feature-matching quality and generated-mask quality, so ambiguous correspondences can propagate into later stages.</li>
         <li>Runtime and deployment complexity are still shaped by CUDA, PyTorch3D, and FoundationPose environment requirements.</li>
-        <li>Failure cases highlighted in the thesis include cluttered environments, temporally inconsistent frames, and scenes containing multiple objects from the same class.</li>
-        <li>Configuration is currently code-driven through Python dictionaries rather than a formal experiment configuration layer.</li>
+        <li>Failure cases highlighted in the thesis include temporal discontinuities, cluttered environments with competing features, and scenes containing multiple objects from the same class.</li>
+        <li>The current formulation effectively assumes one reliably tracked instance per class, which limits robustness in true multi-instance scenes.</li>
       </ul>
     </section>
 
     <section class="section">
       <h2>Future Work</h2>
-      <p>The thesis identifies three direct next steps: broader scaling studies against other pose-estimation methods, stronger handling of multiple same-class objects, and reduced dependence on fixed CAD models.</p>
+      <p>The thesis identifies several direct next steps: broader scaling studies against other pose-estimation methods, stronger handling of multiple same-class objects through instance-level management, dynamic handling of newly appearing objects, and reduced dependence on fixed CAD models.</p>
     </section>
 
     <section id="citation" class="section">

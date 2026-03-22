@@ -4,7 +4,7 @@
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch 2.0+](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
-FoundationFastGluePose is the implementation companion to the thesis topic "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It combines FastSAM for instance segmentation, DISK + LightGlue for robust object localization, and NVIDIA FoundationPose for registration and tracking. The project focuses on practical deployment: modular design, reproducible demos, and a memory-aware execution strategy that was tested on a TITAN XP with 12 GB VRAM as well as on an RTX 4090.
+FoundationFastGluePose is the implementation companion to the thesis "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It combines FastSAM for instance segmentation, DISK + LightGlue for object identification, and NVIDIA FoundationPose for 6D pose estimation and tracking. The project focuses on industrial deployment constraints: modular design, reproducible evaluation, and a memory-aware execution strategy that was formulated for a 12 GB TITAN XP setting and also demonstrated on an RTX 4090.
 
 [Live Demo Site](https://Ganesh8888.github.io/FoundationFastGluePose/) | [Repository](https://github.com/Ganesh8888/FoundationFastGluePose)
 
@@ -12,47 +12,47 @@ FoundationFastGluePose is the implementation companion to the thesis topic "Effi
 
 ## Abstract
 
-This project studies how recent foundation and matching models can be combined into a usable multi-object 6D pose estimation system for industrial robotic scenes. The pipeline performs object segmentation, uses local feature matching to associate reference images with detected objects, initializes FoundationPose per object, and then tracks all objects across subsequent frames. A core emphasis of the work is making this stack usable under constrained memory conditions by separating the expensive initialization stage from a lighter tracking stage.
+This work addresses the problem of multi-object 6D pose estimation and tracking for unseen objects in industrial scenes under constrained computational resources. The proposed pipeline builds on FoundationPose, which offers strong performance for unseen objects but requires an externally provided positional binary mask. To address that deployment limitation, the system integrates feature extraction and matching together with lightweight segmentation to generate reliable masks automatically. The resulting pipeline performs object identification, binary mask generation, per-object pose registration, and temporal tracking while explicitly managing memory use through sequential initialization.
 
 ## Key Contributions
 
-- A practical multi-object 6D pose estimation pipeline built from FastSAM, DISK + LightGlue, and FoundationPose.
-- A memory-aware execution model that performs heavy per-object registration sequentially before switching to lower-cost multi-object tracking.
-- Support for both offline dataset-style evaluation and live RealSense streaming.
-- A modular implementation that makes it straightforward to inspect, adapt, and extend the segmentation, matching, and pose-estimation stages.
-- An evaluation narrative grounded in BOP metrics, mask-quality comparison, and runtime or memory measurements on constrained hardware.
+- A lightweight multi-object pose estimation and tracking pipeline designed for constrained industrial deployment.
+- An adaptation of FoundationPose from single-object processing to multi-object processing through explicit management of multiple object states.
+- A mask-generation stage built from DISK + LightGlue and FastSAM so FoundationPose can be used without externally supplied binary masks.
+- A sequential pose-registration strategy that keeps the full pipeline within a 12 GB GPU budget.
+- A structured evaluation covering BOP pose accuracy, segmentation-mask impact, runtime, memory usage, and failure-case analysis.
 
 ## Project At A Glance
 
-- Problem: multi-object 6D pose estimation for cluttered scenes with practical GPU memory limits.
+- Problem: multi-object 6D pose estimation and tracking of unseen objects in cluttered industrial scenes.
 - Main scripts: `multi_object_pipeline.py` for offline processing and `realstream.py` for live streaming.
 - Demo assets: videos, thumbnails, GIFs, and a hosted GitHub Pages site under `docs/`.
-- Hardware story: designed and tested with a memory-constrained TITAN XP setup and demonstrated on RTX 4090 as well.
+- Hardware story: formulated around a constrained 12 GB TITAN XP budget and demonstrated on RTX 4090 as well.
 
 ## Method Overview
 
-The pipeline is organized into four stages:
+The thesis formulation organizes the system into four stages:
 
-1. Segment candidate objects with FastSAM.
-2. Match reference images to detected regions using DISK + LightGlue.
-3. Initialize each object pose with FoundationPose registration, one object at a time to control memory use.
-4. Track all initialized objects across later frames with lower memory overhead.
+1. Match object reference imagery against the scene using DISK + LightGlue to localize candidate objects.
+2. Use the resulting bounding boxes as prompts for FastSAM to generate positional binary masks.
+3. Initialize each object pose with FoundationPose registration, one object at a time to stay within the memory budget.
+4. Track all initialized objects across later frames through lower-cost temporal refinement.
 
-This sequential-initialization then multi-object-tracking design is the central systems idea in the repository. It allows the project to stay practical on more modest hardware while still supporting richer multi-object scenes.
+This sequential-registration then multi-object-tracking design is the central systems idea of the thesis. It is what makes the pipeline executable under the fixed 12 GB VRAM constraint while preserving multi-object support.
 
 ## Evaluation Summary
 
-The thesis evaluates the pipeline with standard BOP metrics and practical systems measurements.
+The thesis evaluates the pipeline with standard BOP metrics, a mask-quality ablation, and practical systems measurements.
 
 ### BOP Average Recall
 
-Across four evaluation scenes drawn from MR6D and DoPose, the slide deck reports an average recall of `0.483`, with per-metric averages of:
+Across four representative scenes drawn from MR6D and DoPose, the thesis reports an average recall of `0.483`, with per-metric averages of:
 
 - `AR(VSD) = 0.502`
 - `AR(MSSD) = 0.508`
 - `AR(MSPD) = 0.439`
 
-Scene-level values reported in the presentation:
+Scene-level BOP19 values reported in the thesis:
 
 | Scene | Description | AR |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Scene-level values reported in the presentation:
 
 ### Generated Mask Versus Ground-Truth Mask
 
-The presentation also compares generated masks against ground-truth masks for two objects:
+The thesis also compares generated masks against ground-truth masks for two objects:
 
 | Object | Diameter (mm) | MSSD gap | MSPD gap |
 | --- | --- | --- | --- |
@@ -71,19 +71,19 @@ The presentation also compares generated masks against ground-truth masks for tw
 | Big KLT | 537.8 | +0.39 mm | +0.52 px |
 | Mean gap | --- | +0.30 mm | +0.40 px |
 
-These numbers support the claim that the generated masks remain close enough to ground-truth quality to support downstream pose estimation.
+These numbers support the thesis claim that geometric discrepancies introduced by FastSAM + LightGlue masks do not significantly affect downstream pose estimation accuracy.
 
 ### Memory And Runtime
 
-The thesis presentation reports the following practical systems measurements on the TITAN XP setup:
+The thesis reports the following practical systems measurements:
 
 | Stage | Peak memory | Runtime | Remarks |
 | --- | --- | --- | --- |
-| Pose registration on frame 0 | ~5.3 GB | ~7.8 to 8.3 s | One-time per object |
+| Pose registration on frame 0 | ~5.3 GB | ~7.77 to 8.34 s | One-time per object |
 | Tracking per frame | ~0.6 GB | ~0.62 s/frame | Recurrent stage |
 | Total device-level peak | ~11.1 to 11.3 GB | --- | Motivates sequential registration |
 
-These measurements are the reason the project emphasizes sequential pose registration followed by lower-cost tracking.
+The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.32 s` on DoPose. Together, these measurements explain why the project emphasizes sequential pose registration followed by lower-cost tracking.
 
 ## Results And Demo
 
@@ -102,7 +102,7 @@ These measurements are the reason the project emphasizes sequential pose registr
 | TITAN XP 12 GB | Multi-object tracking demo | Confirms the pipeline can run within an approximately 11.1 to 11.3 GB peak memory budget; video is shown sped up 4x to compensate for slower tracking. |
 | RTX 4090 | High-resolution realtime demo | Shows the same pipeline running more comfortably at higher throughput and resolution. |
 
-This repository now reflects the evaluation framing used in the thesis: BOP-style accuracy, generated-mask integrity, and practical runtime or memory behavior.
+This repository now reflects the evaluation framing used in the thesis: BOP-style accuracy, generated-mask integrity, memory analysis, runtime analysis, and explicit failure cases.
 
 ## Repository Layout
 
@@ -195,20 +195,21 @@ OBJECT_CONFIGS = {
 
 ## Memory-Constrained Deployment
 
-The repository was designed with limited VRAM in mind. A few practical rules matter:
+The repository was designed with limited VRAM in mind. The thesis specifically adopts the following practical choices:
 
-- Keep the default execution order: segmentation, then sequential pose initialization, then tracking.
-- Lower `--imgsz` if you hit memory limits.
+- Keep the default execution order: feature matching and segmentation, then sequential pose initialization, then tracking.
+- Use `640` resolution for LightGlue + DISK + FastSAM and `480` for FoundationPose to preserve a workable trade-off between memory, runtime, and accuracy.
 - Reduce refinement iterations with `--est_refine_iter` and `--track_refine_iter` if needed.
-- Reduce keypoint extraction load if matching becomes a bottleneck.
-- Use the saved debug outputs to inspect failures instead of increasing model complexity immediately.
+- Clear CUDA memory between major stages and delete intermediate objects when they are no longer needed.
+- Use the saved debug outputs to inspect failures before increasing model complexity.
 
 ## Limitations
 
-- The pipeline depends on the quality of FastSAM masks and reference-image matching, so poor segmentation or weak texture cues can hurt initialization.
+- The pipeline depends on the quality of feature matching and generated masks, so weak correspondences or degraded segmentation can hurt initialization.
 - Runtime and stability still depend heavily on GPU memory and CUDA-compatible dependencies.
-- Failure cases highlighted in the thesis include cluttered environments, temporally inconsistent frames, and scenes with multiple objects from the same class.
+- Failure cases highlighted in the thesis include temporal discontinuities, cluttered environments with competing features, and scenes with multiple objects from the same class.
 - Configuration is still code-driven through `OBJECT_CONFIGS`, which is flexible but less user-friendly than a dedicated config file or CLI schema.
+- The current formulation assumes at most one reliably tracked instance per class, which limits robustness in true multi-instance scenes.
 
 ## Recommended Thesis Companion Material
 
@@ -223,7 +224,7 @@ The repository and the demo site are strongest when they point to those material
 
 ## Future Work
 
-The thesis presentation identifies several natural next steps:
+The thesis identifies several natural next steps:
 
 - Scale the study to additional pose-estimation methods for broader comparison.
 - Extend the pipeline to handle multiple objects from the same class more robustly.
