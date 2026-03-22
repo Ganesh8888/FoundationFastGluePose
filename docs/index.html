@@ -3,14 +3,23 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>FoundationFastGluePose — Demos</title>
+  <title>FoundationFastGluePose — Demo Videos</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header>
-    <h1>FoundationFastGluePose — Demo Videos</h1>
-    <p>Hosted demo page for the pipeline videos. If this page is not visible, enable GitHub Pages (branch: <code>main</code>, folder: <code>/docs</code>).</p>
-    <p>Site URL: <a href="https://Ganesh8888.github.io/FoundationFastGluePose/">https://Ganesh8888.github.io/FoundationFastGluePose/</a></p>
+  <header class="site-header">
+    <div class="site-brand">
+      <h1>FoundationFastGluePose</h1>
+      <p class="tagline">Multi-object 6D pose estimation — demo &amp; examples</p>
+    </div>
+    <nav class="site-nav">
+      <a href="#overview">Overview</a>
+      <a href="#installation">Installation</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#demos">Demos</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#citation">Citation</a>
+    </nav>
   </header>
 
   <main>
@@ -39,6 +48,42 @@
         <p><a class="link" href="/assets/realstream_4090_high_res.mp4" target="_blank" rel="noopener">Open / download MP4</a></p>
       </article>
     </div>
+
+    <section id="overview" class="hero">
+      <h2>Overview</h2>
+      <p>This repository implements a lightweight, modular pipeline for multi-object 6D pose estimation combining segmentation (FastSAM), robust matching (DISK + LightGlue) and NVIDIA FoundationPose-based pose estimation and tracking. The site contains runnable demos, demo videos, and quickstart instructions to reproduce the results locally.</p>
+    </section>
+
+    <section id="installation" class="section">
+      <h2>Installation</h2>
+      <p>Recommended environment: <strong>conda</strong> with Python 3.9. The core dependencies are listed in <code>requirements.txt</code>. A minimal install sequence:</p>
+      <pre><code>conda create -n FFGP python=3.9 -y
+conda activate FFGP
+python -m pip install -r requirements.txt
+python -m pip install --quiet --no-cache-dir git+https://github.com/NVlabs/nvdiffrast.git
+python -m pip install --quiet --no-index --no-cache-dir pytorch3d -f https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/py39_cu118_pyt200/download.html
+      </code></pre>
+      <p>See repository <code>README.md</code> for complete build steps (extensions, Eigen, LightGlue install).</p>
+    </section>
+
+    <section id="quickstart" class="section">
+      <h2>Quickstart</h2>
+      <p>Run the offline pipeline (process demo frames):</p>
+      <pre><code>python multi_object_pipeline.py \
+  --fastsam_weights ./weights/FastSAM-x.pt \
+  --imgsz 640 \
+  --debug 1 \
+  --debug_dir ./debug
+      </code></pre>
+      <p>Run realtime demo using a RealSense: </p>
+      <pre><code>python realstream.py \
+  --fastsam_weights ./weights/FastSAM-x.pt \
+  --imgsz 640 \
+  --debug_dir ./debug \
+  --draw_overlays 1 \
+  --draw_fps_text 0
+      </code></pre>
+    </section>
 
     <footer>
       <p>Back to <a href="https://github.com/Ganesh8888/FoundationFastGluePose">repository</a> — enable Pages from Settings → Pages → Source: <code>main</code> / <code>/docs</code>.</p>

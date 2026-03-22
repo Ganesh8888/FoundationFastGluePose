@@ -191,6 +191,12 @@ Run the offline pipeline with `multi_object_pipeline.py` to perform segmentation
 
 ![blue_klt + big_klt results](assets/blue_klt_big_klt.gif)
 
+## Live Demo
+
+- Visit the hosted demo site: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/) — contains playable demo videos, quickstart instructions, and example commands.
+
+Quick start commands are also available below in the README; use the demo site for visual examples and downloadable MP4s.
+
 ## Performance Videos
 
 - [![titan_xp_4x](assets/titan_xp_4x_thumbnail.png)](assets/titan_xp_4x.mp4) — video of the pipeline running on a TITAN XP; the clip is sped up 4× because tracking runs slower on the Titan XP. (placeholder thumbnail)
