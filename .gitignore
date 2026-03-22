@@ -63,7 +63,6 @@ nosetests.xml
 debug/
 coverage.xml
 *.cover
-demo_data/
 debug/
 weights/
 *.py,cover
