@@ -102,8 +102,6 @@ Representative runtime and memory measurements reported in the thesis:
 | Tracking per frame | ~0.6 GB | ~0.62 s/frame |
 | Total device-level peak | ~11.1 to 11.3 GB | constrained by 12 GB budget |
 
-The thesis also reports one-time segmentation times of `1.17 s` on MR6D and `1.32 s` on DoPose.
-
 ## Limitations
 
 - The pipeline depends on feature-matching quality and generated-mask quality, so ambiguous correspondences can propagate into later stages.
@@ -123,7 +121,7 @@ If you use this project, please cite both this repository and the upstream resea
 
 ```bibtex
 @software{foundationfastgluepose,
-  author = {Ganesh},
+  author = {Karpaga Ganesh Venkata Krishnan},
   title = {FoundationFastGluePose},
   year = {2024},
   url = {https://github.com/Ganesh8888/FoundationFastGluePose}
