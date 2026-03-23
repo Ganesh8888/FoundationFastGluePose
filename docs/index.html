@@ -19,6 +19,7 @@
       <a href="#results">Results</a>
       <a href="#reproducibility">Reproducibility</a>
       <a href="#limitations">Limitations</a>
+      <a href="#report">Report</a>
       <a href="#citation">Citation</a>
     </nav>
   </header>
@@ -31,6 +32,7 @@
         <p>This page presents the thesis project "Efficient Multi-Object Pose Estimation and Tracking for Real-Time Industrial Robots". It focuses on a practical multi-object 6D pose pipeline for industrial scenes, where unseen objects, clutter, and limited compute make direct deployment difficult.</p>
         <p>The showcase highlights the system design, representative outputs, and the engineering decisions that made the pipeline executable under constrained GPU memory while still supporting multi-object pose initialization and tracking.</p>
         <div class="hero-actions">
+          <a class="button secondary" href="assets/Master_Thesis.pdf" target="_blank" rel="noopener">Read Thesis PDF</a>
           <a class="button primary" href="https://github.com/Ganesh8888/FoundationFastGluePose" target="_blank" rel="noopener">View Repository</a>
           <a class="button secondary" href="#results">Watch Demos</a>
         </div>
@@ -116,6 +118,7 @@
       <h2>Results</h2>
       <p>The thesis evaluates the pipeline both qualitatively and quantitatively, but this page should be read primarily as a presentation of the pipeline formulation and representative outputs rather than as a full dataset-level benchmark release.</p>
       <p>Unless explicitly labeled otherwise, the qualitative outputs and reported measurements shown here were produced in the TITAN XP 12 GB setup. The two exceptions are the RTX 4090 high-resolution demo and the RTX 4090 five-object demo shown below.</p>
+      <p>For more implementation details, evaluation results, and discussion of failure cases, please refer to the full thesis report provided as supplementary material.</p>
 
       <div class="media-highlight">
         <img src="assets/blue_klt_big_klt.gif" alt="Animated qualitative result for blue_klt and big_klt tracking" />
@@ -254,6 +257,12 @@
       <h2>Future Work</h2>
       <p>The thesis identifies several direct next steps: broader scaling studies against other pose-estimation methods, stronger handling of multiple same-class objects through instance-level management, dynamic handling of newly appearing objects, and reduced dependence on fixed CAD models.</p>
       <p>This work is currently being extended with the goal of submitting it to an upcoming conference, and I am open to collaborators or co-authors who are interested in multi-object pose estimation, tracking, and practical robotic deployment.</p>
+    </section>
+
+    <section id="report" class="section">
+      <h2>Supplementary Report</h2>
+      <p>The full master thesis is available as supplementary material for readers who want the complete methodology, experimental setup, evaluation results, and discussion beyond the summary presented on this page.</p>
+      <p><a class="button secondary" href="assets/Master_Thesis.pdf" target="_blank" rel="noopener">Open Master Thesis PDF</a></p>
     </section>
 
     <section id="citation" class="section">
