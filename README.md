@@ -91,6 +91,8 @@ In the thesis configuration, LightGlue + DISK + FastSAM operate at `640` resolut
 
 ![blue_klt + big_klt results](assets/blue_klt_big_klt.gif)
 
+Unless explicitly labeled otherwise, the qualitative outputs and reported measurements shown in this repository were produced in the TITAN XP 12 GB setup. The two exceptions are the RTX 4090 high-resolution demo and the RTX 4090 five-object tracking demo.
+
 - Hosted demo page with embedded MP4s: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/)
 - TITAN XP demo video: [MP4](assets/titan_xp_4x.mp4)
 - RTX 4090 high-resolution demo video: [MP4](assets/realstream_4090_high_res.mp4)
@@ -116,6 +118,8 @@ Representative runtime and memory measurements reported in the thesis:
 - Scale the study to additional pose-estimation methods for broader comparison.
 - Extend the pipeline to handle multiple objects from the same class more robustly.
 - Reduce the dependency on fixed CAD models.
+
+This work is currently being extended toward a conference submission, and I am open to collaborators or co-authors interested in multi-object pose estimation, tracking, and practical robotic deployment.
 
 ## Citation
 
