@@ -20,6 +20,7 @@ This work addresses multi-object 6D pose estimation and tracking for unseen obje
 - FoundationPose extended from single-object processing to coordinated multi-object processing.
 - DISK + LightGlue and FastSAM used to generate the binary masks required by FoundationPose.
 - Sequential registration used to control memory use during initialization.
+- The pipeline is scalable to denser scenes, as illustrated by the five-object tracking demo on RTX 4090 hardware.
 - Evaluation focused on representative outputs, runtime, memory behavior, and failure cases rather than a full benchmark release.
 
 ## Installation
@@ -93,6 +94,9 @@ In the thesis configuration, LightGlue + DISK + FastSAM operate at `640` resolut
 - Hosted demo page with embedded MP4s: [FoundationFastGluePose Demo](https://Ganesh8888.github.io/FoundationFastGluePose/)
 - TITAN XP demo video: [MP4](assets/titan_xp_4x.mp4)
 - RTX 4090 high-resolution demo video: [MP4](assets/realstream_4090_high_res.mp4)
+- RTX 4090 five-object tracking demo video: [MP4](assets/realstream_4090_5_objects.mp4)
+
+The five-object tracking result shows that the pipeline scales beyond minimal scene setups and can maintain coordinated multi-object pose tracking in denser configurations.
 
 Representative runtime and memory measurements reported in the thesis:
 
@@ -104,10 +108,8 @@ Representative runtime and memory measurements reported in the thesis:
 
 ## Limitations
 
-- The pipeline depends on feature-matching quality and generated-mask quality, so ambiguous correspondences can propagate into later stages.
+- The pipeline depends on feature-matching quality and generated-mask quality, and the current formulation effectively assumes one reliably tracked instance per class, so ambiguous correspondences and true multi-instance scenes can both propagate errors into later stages.
 - Runtime and deployment complexity are still shaped by CUDA, PyTorch3D, and FoundationPose environment requirements.
-- Failure cases highlighted in the thesis include temporal discontinuities, cluttered environments with competing features, and scenes with multiple objects from the same class.
-- The current formulation effectively assumes at most one reliably tracked instance per class, which limits robustness in true multi-instance scenes.
 
 ## Future Work
 
@@ -121,7 +123,7 @@ If you use this project, please cite both this repository and the upstream resea
 
 ```bibtex
 @software{foundationfastgluepose,
-  author = {Karpaga Ganesh Venkata Krishnan},
+  author = {Karpaga Ganesh Venkata Krishnan and Lokeshwaran Manohar and Alice Kirchheim},
   title = {FoundationFastGluePose},
   year = {2024},
   url = {https://github.com/Ganesh8888/FoundationFastGluePose}

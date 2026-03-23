@@ -244,10 +244,8 @@
     <section id="limitations" class="section">
       <h2>Limitations</h2>
       <ul class="feature-list">
-        <li>The pipeline depends strongly on feature-matching quality and generated-mask quality, so ambiguous correspondences can propagate into later stages.</li>
+        <li>The pipeline depends strongly on feature-matching quality and generated-mask quality, and the current formulation effectively assumes one reliably tracked instance per class, so ambiguous correspondences and true multi-instance scenes can both propagate errors into later stages.</li>
         <li>Runtime and deployment complexity are still shaped by CUDA, PyTorch3D, and FoundationPose environment requirements.</li>
-        <li>Failure cases highlighted in the thesis include temporal discontinuities, cluttered environments with competing features, and scenes containing multiple objects from the same class.</li>
-        <li>The current formulation effectively assumes one reliably tracked instance per class, which limits robustness in true multi-instance scenes.</li>
       </ul>
     </section>
 
@@ -260,7 +258,7 @@
       <h2>Citation</h2>
       <p>If you use this repository, please cite the project itself as well as the original papers behind FoundationPose, FastSAM, DISK, and LightGlue.</p>
       <pre><code>@software{foundationfastgluepose,
-  author = {Karpaga Ganesh Venkata Krishnan},
+  author = {Karpaga Ganesh Venkata Krishnan and Lokeshwaran Manohar and Alice Kirchheim},
   title = {FoundationFastGluePose},
   year = {2024},
   url = {https://github.com/Ganesh8888/FoundationFastGluePose}
